@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LayoutGrid, Map as MapIcon, Gauge, Zap, History, Users, Handshake, Package, CheckSquare, ShieldCheck, FileText,
+  LayoutGrid, Map as MapIcon, Gauge, Award, Trophy, Zap, History, Users, Handshake, Package, CheckSquare, ShieldCheck, FileText,
   Settings, Building2, ListTodo, Crown, ChevronsUpDown, LogOut, Menu, Check, KeyRound,
 } from 'lucide-react';
 import { useSession } from '@/lib/session';
@@ -56,23 +56,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return <div className="auth-wrap"><img src="/logo.png" alt="" className="loader-logo" /></div>;
   }
 
-  const shopNav = wsId ? [
-    { href: `/w/${wsId}`, label: 'Overview', icon: LayoutGrid, exact: true },
-    { href: `/w/${wsId}/playbook`, label: 'Growth playbook', icon: MapIcon, pct: pbPct },
-    { href: `/w/${wsId}/gmv`, label: 'GMV Max', icon: Gauge },
-    { href: `/w/${wsId}/decisions`, label: 'Decision log', icon: History },
-    { href: `/w/${wsId}/creators`, label: 'Creators', icon: Users },
-    { href: `/w/${wsId}/retainers`, label: 'Retainers', icon: Handshake },
-    { href: `/w/${wsId}/samples`, label: 'Samples', icon: Package },
-    { href: `/w/${wsId}/tasks`, label: isStaff ? 'Tasks & SOPs' : 'Updates', icon: CheckSquare },
-    { href: `/w/${wsId}/approvals`, label: 'Approvals', icon: ShieldCheck, count: pending },
-    { href: `/w/${wsId}/report`, label: 'Weekly report', icon: FileText },
-    ...(isStaff ? [{ href: `/w/${wsId}/settings`, label: 'Shop settings', icon: Settings }] : []),
+  const shopNav: { href: string; label: string; icon: any; exact?: boolean; count?: number; pct?: number | null; section: string }[] = wsId ? [
+    { href: `/w/${wsId}`, label: 'Overview', icon: LayoutGrid, exact: true, section: 'Performance' },
+    { href: `/w/${wsId}/playbook`, label: 'Growth playbook', icon: MapIcon, pct: pbPct, section: 'Performance' },
+    { href: `/w/${wsId}/gmv`, label: 'GMV Max', icon: Gauge, section: 'Performance' },
+    { href: `/w/${wsId}/decisions`, label: 'Decision log', icon: History, section: 'Performance' },
+    { href: `/w/${wsId}/report`, label: 'Weekly report', icon: FileText, section: 'Performance' },
+    { href: `/w/${wsId}/wins`, label: 'Wins', icon: Trophy, section: 'Performance' },
+    { href: `/w/${wsId}/creators`, label: 'Creators', icon: Users, section: 'Creators' },
+    ...(isStaff ? [{ href: `/w/${wsId}/scorecards`, label: 'Scorecards', icon: Award, section: 'Creators' }] : []),
+    { href: `/w/${wsId}/retainers`, label: 'Retainers', icon: Handshake, section: 'Creators' },
+    { href: `/w/${wsId}/samples`, label: 'Samples', icon: Package, section: 'Creators' },
+    { href: `/w/${wsId}/tasks`, label: isStaff ? 'Tasks & SOPs' : 'Updates', icon: CheckSquare, section: 'Work' },
+    { href: `/w/${wsId}/approvals`, label: 'Approvals', icon: ShieldCheck, count: pending, section: 'Work' },
+    ...(isStaff ? [{ href: `/w/${wsId}/settings`, label: 'Shop settings', icon: Settings, section: 'Work' }] : []),
   ] : [];
 
   const agencyNav = isStaff ? [
     { href: '/', label: 'All shops', icon: Building2, exact: true },
     { href: '/tasks', label: 'My tasks', icon: ListTodo },
+    { href: '/wins', label: 'Wins wall', icon: Trophy },
     ...(isAdmin ? [{ href: '/admin', label: 'Admin', icon: Crown }] : []),
   ] : [];
 
@@ -123,11 +126,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link key={n.href} href={n.href} className={cls('nav-link', isActive(n.href, n.exact) && 'active')}><n.icon className="icon" />{n.label}</Link>
         ))}
 
-        {shopNav.length > 0 && <div className="side-section">{ws?.name ? 'This shop' : 'Shop'}</div>}
-        {shopNav.map((n: any) => (
-          <Link key={n.href} href={n.href} className={cls('nav-link', isActive(n.href, n.exact) && 'active')}>
+        {shopNav.map((n: any, i: number) => (
+          <div key={n.href}>
+          {(i === 0 || shopNav[i - 1].section !== n.section) && <div className="side-section">{n.section}</div>}
+          <Link href={n.href} className={cls('nav-link', isActive(n.href, n.exact) && 'active')}>
             <n.icon className="icon" />{n.label}{n.count ? <span className="count">{n.count}</span> : n.pct !== undefined && n.pct !== null ? <span className="pct">{n.pct}%</span> : null}
           </Link>
+          </div>
         ))}
 
         <div className="side-foot" style={{ position: 'relative' }}>
