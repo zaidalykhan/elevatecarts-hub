@@ -121,7 +121,7 @@ function sumTotals(rows: DayRow[]) {
   return { spend, revenue, orders, roas: spend ? revenue / spend : 0, cpo: orders ? spend / orders : 0 };
 }
 
-export async function fullReport(conn: Conn, start: string, end: string, tz: string, today: string, opts: { viewRates?: boolean } = {}): Promise<FullReport> {
+export async function fullReport(conn: Conn, start: string, end: string, tz: string, today: string, opts: { viewRates?: boolean; lite?: boolean } = {}): Promise<FullReport> {
   const warnings: string[] = [];
   const span = daysBetween(start, end) + 1;
   const prevStart = addDays(start, -span), prevEnd = addDays(start, -1);
@@ -139,7 +139,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
 
   const base: FullReport = { start, end, tz, today, totals, prevTotals, daily: cur, campaigns: camps, products: [], creatives: [], warnings };
   const campIds = camps.map((c) => c.id);
-  if (!campIds.length) return base;
+  if (!campIds.length || opts.lite) return base;
   const campMeta = Object.fromEntries(camps.map((c) => [c.id, c]));
 
   // Products per campaign
@@ -155,7 +155,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   });
 
   const prodMeta: Record<string, { name: string; image: string | null }> = {};
-  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 4, async (cid) => {
+  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 8, async (cid) => {
     try {
       const pa = await report(conn, start, end, ['item_group_id'], ['product_name', 'product_image_url'], { campaign_ids: [cid] });
       pa.forEach((p) => { const g = String(p.dimensions?.item_group_id); prodMeta[g] = { name: p.metrics?.product_name || '', image: p.metrics?.product_image_url || null }; });
@@ -170,7 +170,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   const deliveryMets = ['creative_delivery_status', 'cost', 'orders', 'cost_per_order', 'gross_revenue', 'product_impressions', 'product_clicks', 'ad_click_rate', 'ad_conversion_rate'];
   const rows: Creative[] = [];
   const priorMap: Record<string, Creative['prior']> = {};
-  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 4, async (cid) => {
+  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 8, async (cid) => {
     const gids = gidsByCamp[cid];
     try {
       const [curRows, priorRows] = await Promise.all([
@@ -207,7 +207,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   const pairs = campIds.flatMap((cid) => (gidsByCamp[cid] || []).map((gid) => ({ cid, gid })));
   const attr: Record<string, { title: string | null; creator: string; avatar: string | null; type: string; auth: string }> = {};
   const views: Record<string, { hook: number; hold: number; completion: number }> = {};
-  await pool(pairs, 6, async ({ cid, gid }) => {
+  await pool(pairs, 12, async ({ cid, gid }) => {
     try {
       const a = await report(conn, start, end, ['item_id'], ['title', 'tt_account_name', 'tt_account_profile_image_url', 'tt_account_authorization_type', 'shop_content_type'], { campaign_ids: [cid], item_group_ids: [gid] });
       a.forEach((r) => {

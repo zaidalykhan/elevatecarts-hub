@@ -4,7 +4,7 @@ import type { FullReport } from './tiktok';
 import type { Targets } from './brief';
 import type { RangeKey } from './dates';
 
-export type GmvPayload = { report: FullReport; targets: Targets | null; fetchedAt: string };
+export type GmvPayload = { report: FullReport; targets: Targets | null; fetchedAt: string; partial?: boolean };
 const memo = new Map<string, { at: number; data: GmvPayload }>();
 
 export function useGmv(ws: string, range: RangeKey, opts: { views?: boolean; enabled?: boolean } = {}) {
@@ -20,11 +20,17 @@ export function useGmv(ws: string, range: RangeKey, opts: { views?: boolean; ena
     const m = memo.get(key);
     if (!fresh && m && Date.now() - m.at < 3 * 60 * 1000) { setData(m.data); setLoading(false); return; }
     setLoading(true); setError(null);
+    let full = false;
+    // Headline numbers first (2 TikTok calls), the per-video detail right after.
+    if (!m) fetch(`/api/gmv/report?ws=${ws}&range=${range}&lite=1${fresh ? '&fresh=1' : ''}`).then((x) => x.json()).then((j) => {
+      if (my === gen.current && !full && j?.report) setData(j);
+    }).catch(() => {});
     try {
       const r = await fetch(`/api/gmv/report?ws=${ws}&range=${range}${opts.views ? '&views=1' : ''}${fresh ? '&fresh=1' : ''}`);
       const j = await r.json();
       if (my !== gen.current) return;
       if (!r.ok) throw new Error(j.error || 'Could not load data');
+      full = true;
       memo.set(key, { at: Date.now(), data: j });
       setData(j);
     } catch (e: any) {
@@ -35,7 +41,7 @@ export function useGmv(ws: string, range: RangeKey, opts: { views?: boolean; ena
   }, [key, ws, range, opts.views, opts.enabled]);
 
   useEffect(() => { setData(memo.get(key)?.data || null); load(); }, [key, load]);
-  return { data, loading, error, refresh: () => load(true) };
+  return { data, loading: loading || !!data?.partial, partial: !!data?.partial, error, refresh: () => load(true) };
 }
 
 export function invalidateGmv(ws: string) {

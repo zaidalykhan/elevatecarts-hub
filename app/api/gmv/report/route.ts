@@ -15,12 +15,13 @@ export async function GET(req: Request) {
   const range = (u.searchParams.get('range') || '7d') as RangeKey;
   const fresh = u.searchParams.get('fresh') === '1';
   const views = u.searchParams.get('views') === '1';
+  const lite = u.searchParams.get('lite') === '1';
 
   const { user, canView, s } = await access(ws);
   if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   if (!canView) return NextResponse.json({ error: 'No access to this shop' }, { status: 403 });
 
-  const key = `${ws}:${range}:${u.searchParams.get('start')}:${u.searchParams.get('end')}:${views}`;
+  const key = `${ws}:${range}:${u.searchParams.get('start')}:${u.searchParams.get('end')}:${views}:${lite}`;
   const hit = cache.get(key);
   if (!fresh && hit && Date.now() - hit.at < TTL) return NextResponse.json(hit.data);
 
@@ -32,10 +33,10 @@ export async function GET(req: Request) {
     if (cs && ce && /^\d{4}-\d{2}-\d{2}$/.test(cs) && /^\d{4}-\d{2}-\d{2}$/.test(ce)) { start = cs; end = ce; }
 
     const [report, targetsRes] = await Promise.all([
-      fullReport(conn, start, end, tz, today, { viewRates: views }),
+      fullReport(conn, start, end, tz, today, { viewRates: views, lite }),
       s.from('hub_targets').select('*').eq('workspace_id', ws).eq('month', monthStart(today)).maybeSingle(),
     ]);
-    const data = { report, targets: targetsRes.data || null, fetchedAt: new Date().toISOString() };
+    const data = { report, targets: targetsRes.data || null, fetchedAt: new Date().toISOString(), partial: lite };
     cache.set(key, { at: Date.now(), data });
     return NextResponse.json(data);
   } catch (e: any) {

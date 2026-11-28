@@ -32,7 +32,7 @@ function GmvInner({ ws }: { ws: string }) {
   const edit = canEdit(ws);
   const [range, setRange] = useLocal<RangeKey>('hub:range', '7d');
   const [withViews, setWithViews] = useState(false);
-  const { data, loading, error, refresh } = useGmv(ws, range, { views: withViews, enabled: !!shop?.advertiser_id });
+  const { data, loading, partial, error, refresh } = useGmv(ws, range, { views: withViews, enabled: !!shop?.advertiser_id });
   const [tab, setTab] = useState<'videos' | 'products' | 'campaigns'>('videos');
   const [view, setView] = useState<View>((params.get('view') as View) || 'all');
   const [q, setQ] = useState('');
@@ -120,7 +120,7 @@ function GmvInner({ ws }: { ws: string }) {
               {view === 'watch' && <>Performance dropping vs the prior period</>}
             </p>
           </div>
-          {loading && !r ? <div className="card-pad stack">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} h={36} />)}</div> : rows.length === 0 ? <Empty icon={SearchX} title="Nothing here">No videos match this view for the selected dates.</Empty> : (
+          {(loading && !r) || partial ? <div className="card-pad stack"><div className="small dim">Reading every video in GMV Max. Large shops take 10 to 20 seconds…</div>{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} h={36} />)}</div> : rows.length === 0 ? <Empty icon={SearchX} title="Nothing here">No videos match this view for the selected dates.</Empty> : (
             <div className="table-wrap">
               <table className="t">
                 <thead><tr>
@@ -172,7 +172,7 @@ function GmvInner({ ws }: { ws: string }) {
 
       {tab === 'products' && (
         <Card>
-          {!r ? <div className="card-pad"><Skeleton h={200} /></div> : r.products.length === 0 ? <Empty title="No products with spend" /> : (
+          {!r || partial ? <div className="card-pad"><Skeleton h={200} /></div> : r.products.length === 0 ? <Empty title="No products with spend" /> : (
             <div className="table-wrap"><table className="t">
               <thead><tr><th>Product</th><th className="num">Spend</th><th className="num">Revenue</th><th className="num">Orders</th><th className="num">ROAS</th><th className="num">CPO</th><th className="num">Share of spend</th>{edit && <th />}</tr></thead>
               <tbody>{r.products.map((p) => (

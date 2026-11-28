@@ -27,7 +27,7 @@ export default function Overview({ params }: { params: { ws: string } }) {
   const shop = workspaces.find((w) => w.id === ws);
   const edit = canEdit(ws);
   const [range, setRange] = useLocal<RangeKey>('hub:range', '7d');
-  const { data, loading, error, refresh } = useGmv(ws, range, { enabled: !!shop?.advertiser_id });
+  const { data, loading, partial, error, refresh } = useGmv(ws, range, { enabled: !!shop?.advertiser_id });
   const [pulse, setPulse] = useState<any>(null);
   const [act, setAct] = useState<{ kind: ActionKind; c?: Creative | null } | null>(null);
   const [side, setSide] = useState<{ decisions: any[]; approvals: any[]; due: any[]; tasks: any[] }>({ decisions: [], approvals: [], due: [], tasks: [] });
@@ -61,12 +61,12 @@ export default function Overview({ params }: { params: { ws: string } }) {
   const day = pulse ? Number(pulse.today.slice(8, 10)) : 0;
   const dim = pulse ? daysInMonth(pulse.today) : 30;
   const projected = pulse && day ? (pulse.mtd.revenue / day) * dim : 0;
-  const high = brief.filter((b) => b.severity === 'high').length;
+  const high = partial ? 0 : brief.filter((b) => b.severity === 'high').length;
 
   return (
     <div className="page">
       <PageHead kicker={r ? `${RANGE_LABELS[range]} · ${fmtDate(r.start)} to ${fmtDate(r.end)}` : 'Shop overview'} title={shop.name}
-        sub={r ? (high ? <>There {high === 1 ? 'is' : 'are'} <b className="down">{high} urgent item{high === 1 ? '' : 's'}</b> in today&apos;s brief.</> : 'Nothing urgent today. Spend is in line with targets.') : 'GMV Max performance, today’s priorities and what changed.'}>
+        sub={r && !partial ? (high ? <>There {high === 1 ? 'is' : 'are'} <b className="down">{high} urgent item{high === 1 ? '' : 's'}</b> in today&apos;s brief.</> : 'Nothing urgent today. Spend is in line with targets.') : 'GMV Max performance, today’s priorities and what changed.'}>
         <RangePicker value={range} onChange={setRange} />
         <button className="btn btn-icon" onClick={refresh} aria-label="Refresh" title="Refresh from TikTok"><RefreshCw className="icon" /></button>
         {edit && <button className="btn btn-dark" onClick={() => setAct({ kind: 'note' })}><NotebookPen className="icon" />Log a change</button>}
@@ -94,7 +94,7 @@ export default function Overview({ params }: { params: { ws: string } }) {
           <div className="grid split mt16">
             <div className="stack">
               <Card icon={Sparkles} title="Today's brief" sub="What to act on first, ranked by money at stake" action={<Link href={`/w/${ws}/gmv`} className="link">Open GMV Max<ArrowRight className="icon" /></Link>}>
-                {loading && !r ? <div className="card-pad stack"><Skeleton h={44} /><Skeleton h={44} /><Skeleton h={44} /></div> :
+                {(loading && !r) || partial ? <div className="card-pad stack"><div className="small dim">Reading every video in GMV Max…</div><Skeleton h={44} /><Skeleton h={44} /><Skeleton h={44} /></div> :
                   brief.length === 0 ? <Empty icon={ShieldCheck} title="Nothing urgent">Spend is in line with targets. Check back tomorrow.</Empty> :
                   brief.slice(0, 7).map((b, i) => {
                     const I = ICON[b.kind];

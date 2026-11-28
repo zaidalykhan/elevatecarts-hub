@@ -23,7 +23,8 @@ type Pulse = {
 };
 
 function health(p: Pulse | undefined): { tone: 'ok' | 'warn' | 'no' | 'dim'; label: string } {
-  if (!p || p.error) return { tone: 'dim', label: p?.error ? 'Not connected' : 'Loading' };
+  if (!p) return { tone: 'dim', label: 'Loading' };
+  if (p.error) return { tone: 'no', label: 'Not connected' };
   const rt = p.targets?.roas_target;
   const goal = p.targets?.gmv_goal;
   let score = 0;
