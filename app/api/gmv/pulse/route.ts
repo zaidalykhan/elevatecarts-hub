@@ -43,6 +43,7 @@ export async function GET(req: Request) {
     cache.set(ws, { at: Date.now(), data });
     return NextResponse.json(data);
   } catch (e: any) {
+    console.error('[pulse]', ws, e?.message, e?.cause?.code || '');
     return NextResponse.json({ error: e.message }, { status: 502 });
   }
 }

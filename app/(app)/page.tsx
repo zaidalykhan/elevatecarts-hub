@@ -43,9 +43,10 @@ function health(p: Pulse | undefined): { tone: 'ok' | 'warn' | 'no' | 'dim'; lab
 function ShopCard({ w, p, tasks }: { w: Workspace; p?: Pulse; tasks: number }) {
   const h = health(p);
   const goal = p?.targets?.gmv_goal;
-  const pctOfGoal = goal && p ? Math.min(100, (p.mtd.revenue / goal) * 100) : 0;
-  const expectedPct = p ? (Number(p.today.slice(8, 10)) / daysInMonth(p.today)) * 100 : 0;
-  const c7 = p ? change(p.last7.revenue, p.prev7.revenue) : null;
+  const pctOfGoal = goal && p && !p.error ? Math.min(100, (p.mtd.revenue / goal) * 100) : 0;
+  const ok = p && !p.error;
+  const expectedPct = ok ? (Number(p.today.slice(8, 10)) / daysInMonth(p.today)) * 100 : 0;
+  const c7 = ok ? change(p.last7.revenue, p.prev7.revenue) : null;
   return (
     <Link href={`/w/${w.id}`} className="card" style={{ display: 'block', padding: 20 }}>
       <div className="row between">

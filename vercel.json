@@ -1,6 +1,15 @@
 {
   "crons": [
-    { "path": "/api/cron/impact", "schedule": "0 9 * * *" },
-    { "path": "/api/cron/weekly", "schedule": "0 13 * * 1" }
+    {
+      "path": "/api/cron/impact",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/weekly",
+      "schedule": "0 13 * * 1"
+    }
+  ],
+  "regions": [
+    "iad1"
   ]
 }

@@ -39,6 +39,7 @@ export async function GET(req: Request) {
     cache.set(key, { at: Date.now(), data });
     return NextResponse.json(data);
   } catch (e: any) {
+    console.error('[report]', ws, e?.message, e?.cause?.code || '');
     return NextResponse.json({ error: e.message || 'Could not load TikTok data' }, { status: 502 });
   }
 }
