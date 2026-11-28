@@ -5,6 +5,13 @@ import { creativeName } from './creative';
 import { fmtDate } from './dates';
 import { actionLabelPlain } from './labels';
 
+/** TikTok product titles are SEO soup; keep the first few words for a headline. */
+export function shortProduct(name: string) {
+  const clean = name.replace(/\s*[-|–].*$/, '').replace(/\s+(with|for)\s.*$/i, '').trim() || name;
+  const words = clean.split(/\s+/);
+  return words.length > 6 ? words.slice(0, 6).join(' ') + '…' : clean;
+}
+
 export type Win = {
   id?: string; workspace_id?: string; kind: string; metric: string; title: string; detail?: string | null; how?: string | null;
   link?: string | null; source_key?: string | null; period?: string | null; client_visible?: boolean; created_at?: string;
@@ -31,14 +38,15 @@ export function suggestWins(r: FullReport | null, decisions: any[], cards: Score
     // A "win" has to pay back: only videos at 2x ROAS or better qualify.
     const top = [...vids].filter((c) => c.roas >= 2).sort((a, b) => b.revenue - a.revenue)[0];
     if (top) out.push({
-      kind: 'video', metric: money(top.revenue), title: top.product ? `${creativeName(top)}'s video on ${top.product}` : `${creativeName(top)}'s video`,
+      kind: 'video', metric: money(top.revenue), title: top.product ? `${creativeName(top)}'s video on ${shortProduct(top.product)}` : `${creativeName(top)}'s video`,
       detail: `${top.orders.toLocaleString()} orders at ${top.roas.toFixed(1)}x ROAS in 30 days`, how: 'A creator video pushed through GMV Max and kept running while it paid back.',
       link: top.creator ? `https://www.tiktok.com/@${top.creator}/video/${top.item_id}` : null, source_key: `video:${top.item_id}:${month}`, period: month,
     });
-    const eff = [...vids].filter((c) => c.orders >= 10 && c.item_id !== top?.item_id).sort((a, b) => b.roas - a.roas)[0];
+    // Needs real spend behind it, or a $1 test reads as a 500x miracle.
+    const eff = [...vids].filter((c) => c.orders >= 10 && c.spend >= 100 && c.item_id !== top?.item_id).sort((a, b) => b.roas - a.roas)[0];
     if (eff && eff.roas >= 3) out.push({
-      kind: 'roas', metric: `${eff.roas.toFixed(1)}x ROAS`, title: eff.product ? `${creativeName(eff)} on ${eff.product}` : `${creativeName(eff)}'s video`,
-      detail: `${money(eff.revenue)} from ${money(eff.spend)} of ad spend, ${eff.orders} orders`, how: 'Found in the daily brief and boosted while it was beating the target.',
+      kind: 'roas', metric: `${eff.roas.toFixed(1)}x ROAS`, title: eff.product ? `${creativeName(eff)} on ${shortProduct(eff.product)}` : `${creativeName(eff)}'s video`,
+      detail: `${money(eff.revenue)} from ${money(eff.spend)} of ad spend, ${eff.orders} orders`, how: 'Kept running in GMV Max while it beat the ROAS target.',
       source_key: `roas:${eff.item_id}:${month}`, period: month,
     });
     const g = r.prevTotals.revenue ? ((r.totals.revenue - r.prevTotals.revenue) / r.prevTotals.revenue) * 100 : null;
