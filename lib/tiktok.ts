@@ -56,11 +56,11 @@ export async function ttPost(conn: Conn, path: string, body: Record<string, unkn
 }
 
 /** Runs async jobs with a concurrency cap so we stay fast without tripping rate limits. */
-async function pool<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+async function pool<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>, deadline = Infinity): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let i = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (i < items.length) { const idx = i++; out[idx] = await fn(items[idx]); }
+    while (i < items.length && Date.now() < deadline) { const idx = i++; out[idx] = await fn(items[idx]); }
   });
   await Promise.all(workers);
   return out;
@@ -150,8 +150,19 @@ function sumTotals(rows: DayRow[]) {
   return { spend, revenue, orders, roas: spend ? revenue / spend : 0, cpo: orders ? spend / orders : 0 };
 }
 
-export async function fullReport(conn: Conn, start: string, end: string, tz: string, today: string, opts: { viewRates?: boolean; lite?: boolean } = {}): Promise<FullReport> {
+// Product names and video attributes don't change between date ranges, so keep them
+// warm across requests. This is what keeps "Today" fast after the first load.
+const META_TTL = 6 * 60 * 60 * 1000;
+const prodCache = new Map<string, { at: number; v: { name: string; image: string | null } }>();
+type Attr = { title: string | null; creator: string; avatar: string | null; type: string; auth: string };
+const attrCache = new Map<string, { at: number; v: Attr }>();
+const pairDone = new Map<string, number>();
+const fresh = (at?: number) => at !== undefined && Date.now() - at < META_TTL;
+
+export async function fullReport(conn: Conn, start: string, end: string, tz: string, today: string, opts: { viewRates?: boolean; lite?: boolean; deadline?: number } = {}): Promise<FullReport> {
   const warnings: string[] = [];
+  const deadline = opts.deadline ?? Date.now() + 45000;
+  let skipped = false;
   const span = daysBetween(start, end) + 1;
   const prevStart = addDays(start, -span), prevEnd = addDays(start, -1);
 
@@ -184,12 +195,17 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   });
 
   const prodMeta: Record<string, { name: string; image: string | null }> = {};
-  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 4, async (cid) => {
+  for (const gid of Object.keys(prodAgg)) { const c = prodCache.get(gid); if (c && fresh(c.at)) prodMeta[gid] = c.v; }
+  const needNames = campIds.filter((c) => gidsByCamp[c]?.some((g) => !prodMeta[g]));
+  await pool(needNames, 4, async (cid) => {
     try {
       const pa = await report(conn, start, end, ['item_group_id'], ['product_name', 'product_image_url'], { campaign_ids: [cid] });
-      pa.forEach((p) => { const g = String(p.dimensions?.item_group_id); prodMeta[g] = { name: p.metrics?.product_name || '', image: p.metrics?.product_image_url || null }; });
+      pa.forEach((p) => {
+        const g = String(p.dimensions?.item_group_id), v = { name: p.metrics?.product_name || '', image: p.metrics?.product_image_url || null };
+        prodMeta[g] = v; if (v.name) prodCache.set(g, { at: Date.now(), v });
+      });
     } catch (e: any) { warnings.push('Product names: ' + e.message); }
-  });
+  }, deadline);
   base.products = Object.entries(prodAgg).map(([gid, a]) => ({
     item_group_id: gid, name: prodMeta[gid]?.name || gid, image: prodMeta[gid]?.image || null, ...a,
     roas: a.spend ? a.revenue / a.spend : 0, cpo: a.orders ? a.spend / a.orders : 0,
@@ -230,13 +246,21 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
         });
       });
     } catch (e: any) { warnings.push('Creatives: ' + e.message); }
-  });
+  }, deadline);
 
   // Attributes (+ optional view rates): one call per campaign x product, only for products with spend.
   const pairs = campIds.flatMap((cid) => (gidsByCamp[cid] || []).map((gid) => ({ cid, gid })));
-  const attr: Record<string, { title: string | null; creator: string; avatar: string | null; type: string; auth: string }> = {};
+  const attr: Record<string, Attr> = {};
+  rows.forEach((r) => { if (r.item_id) { const c = attrCache.get(r.item_id); if (c && fresh(c.at)) attr[r.item_id] = c.v; } });
   const views: Record<string, { hook: number; hold: number; completion: number }> = {};
-  await pool(pairs, 6, async ({ cid, gid }) => {
+  // Skip a product when every video in it already has cached attributes (unless view rates are wanted).
+  const covered = (cid: string, gid: string) => fresh(pairDone.get(cid + ':' + gid)) && rows.every((r) => r.campaign_id !== cid || r.item_group_id !== gid || !r.item_id || attr[r.item_id]);
+  const todo = opts.viewRates ? pairs : pairs.filter((p) => !covered(p.cid, p.gid));
+  // Biggest spenders first, so if time runs out the videos that matter are filled in.
+  const pairSpend: Record<string, number> = {};
+  rows.forEach((r) => { const k = r.campaign_id + ':' + r.item_group_id; pairSpend[k] = (pairSpend[k] || 0) + r.spend; });
+  todo.sort((a, b) => (pairSpend[b.cid + ':' + b.gid] || 0) - (pairSpend[a.cid + ':' + a.gid] || 0));
+  await pool(todo, 6, async ({ cid, gid }) => {
     try {
       const a = await report(conn, start, end, ['item_id'], ['title', 'tt_account_name', 'tt_account_profile_image_url', 'tt_account_authorization_type', 'shop_content_type'], { campaign_ids: [cid], item_group_ids: [gid] });
       a.forEach((r) => {
@@ -244,7 +268,9 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
         if (!iid || attr[iid]) return;
         const raw = r.metrics?.tt_account_name || '';
         attr[iid] = { title: r.metrics?.title || null, creator: raw === '0' || raw === '-1' ? '' : raw, avatar: r.metrics?.tt_account_profile_image_url || null, type: r.metrics?.shop_content_type || 'VIDEO', auth: r.metrics?.tt_account_authorization_type || '' };
+        attrCache.set(iid, { at: Date.now(), v: attr[iid] });
       });
+      pairDone.set(cid + ':' + gid, Date.now());
     } catch { /* attribute metrics unavailable for this product */ }
     if (opts.viewRates) {
       try {
@@ -252,7 +278,9 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
         v.forEach((r) => { const iid = r.dimensions?.item_id ? String(r.dimensions.item_id) : null; if (iid) views[iid] = { hook: f(r.metrics?.ad_video_view_rate_2s), hold: f(r.metrics?.ad_video_view_rate_6s), completion: f(r.metrics?.ad_video_view_rate_p100) }; });
       } catch { /* optional */ }
     }
-  });
+  }, deadline);
+  if (Date.now() >= deadline) skipped = true;
+  if (skipped) warnings.push('Some video details were skipped to keep this fast. Refresh in a minute to fill them in.');
 
   rows.forEach((r) => {
     if (r.item_id && attr[r.item_id]) {

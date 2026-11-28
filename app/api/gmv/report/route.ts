@@ -4,7 +4,7 @@ import { accountToday, fullReport } from '@/lib/tiktok';
 import { resolveRange, monthStart, type RangeKey } from '@/lib/dates';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 90;
 
 const cache = new Map<string, { at: number; data: unknown }>();
 const TTL = 3 * 60 * 1000;

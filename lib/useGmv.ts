@@ -27,14 +27,21 @@ export function useGmv(ws: string, range: RangeKey, opts: { views?: boolean; ena
     }).catch(() => {});
     try {
       const r = await fetch(`/api/gmv/report?ws=${ws}&range=${range}${opts.views ? '&views=1' : ''}${fresh ? '&fresh=1' : ''}`);
-      const j = await r.json();
+      // A platform timeout comes back as plain text, not JSON: turn it into a readable message.
+      const txt = await r.text();
+      let j: any;
+      try { j = JSON.parse(txt); } catch { j = { error: r.status === 504 || /timed? ?out|error occurred/i.test(txt) ? 'TikTok is slow right now, so the video detail didn\'t finish loading. The headline numbers above are current. Try refresh in a minute.' : 'Could not load data' }; }
       if (my !== gen.current) return;
       if (!r.ok) throw new Error(j.error || 'Could not load data');
       full = true;
       memo.set(key, { at: Date.now(), data: j });
       setData(j);
     } catch (e: any) {
-      if (my === gen.current) setError(e.message);
+      if (my === gen.current) {
+        setError(e.message);
+        // Keep the headline numbers on screen, but stop the "loading" state.
+        setData((d: any) => (d?.partial ? { ...d, partial: false } : d));
+      }
     } finally {
       if (my === gen.current) setLoading(false);
     }
