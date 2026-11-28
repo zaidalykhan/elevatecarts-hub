@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Plus, UserPlus, Store, ShieldCheck, Users, Mail, Map as MapIcon } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Plus, UserPlus, Store, ShieldCheck, Users, Mail, Map as MapIcon, Link2, RefreshCw } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -14,6 +14,7 @@ import { fmtDate } from '@/lib/dates';
 export default function AdminPage() {
   const { isAdmin, workspaces, reload, toast } = useSession();
   const router = useRouter();
+  const params = useSearchParams();
   const [advertisers, setAdvertisers] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
@@ -31,6 +32,14 @@ export default function AdminPage() {
     setAdvertisers(a.data || []); setProfiles(p.data || []); setMembers(m.data || []); setInvites(i.data || []);
   };
   useEffect(() => { if (isAdmin) load(); }, [isAdmin]);
+  // Result of a TikTok connection coming back from the callback.
+  useEffect(() => {
+    const ok = params.get('tt_connected'), err = params.get('tt_error');
+    if (!ok && !err) return;
+    if (ok) toast(`TikTok connected: ${ok} ad account${ok === '1' ? '' : 's'} ready to link to a shop.`);
+    if (err) toast(err, true);
+    router.replace('/admin#tiktok');
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isAdmin) return <div className="page"><Empty title="Admins only" /></div>;
 
@@ -87,6 +96,31 @@ export default function AdminPage() {
         )}
       </Card>
 
+
+      <div id="tiktok" />
+      <Card icon={Link2} title="TikTok ad accounts" sub="Connect an ad account once, then link it to a shop in Add shop or Shop settings." className="mt16"
+        action={<a className="btn btn-primary btn-sm" href="/api/tiktok/connect"><Plus className="icon" />Connect TikTok ad account</a>}>
+        {advertisers.length === 0 ? <Empty title="No ad accounts connected yet" /> : (
+          <div className="table-wrap"><table className="t">
+            <thead><tr><th>Ad account</th><th>Advertiser ID</th><th>Shop ID</th><th>Linked to</th><th>Connected</th><th /></tr></thead>
+            <tbody>{advertisers.map((a) => {
+              const shop = workspaces.find((w) => w.advertiser_id === a.advertiser_id);
+              return (
+                <tr key={a.advertiser_id}>
+                  <td className="cell-main">{a.legacy_name || 'Unnamed account'}</td>
+                  <td><span className="mono">{a.advertiser_id}</span></td>
+                  <td>{a.store_id ? <span className="mono">{a.store_id}</span> : <span className="dim">—</span>}</td>
+                  <td>{shop ? <Link href={`/w/${shop.id}/settings`}>{shop.name}</Link> : <Badge tone="warn">Not linked</Badge>}</td>
+                  <td className="dim">{a.updated_at ? fmtDate(String(a.updated_at).slice(0, 10)) : '—'}</td>
+                  <td className="num"><a className="btn btn-ghost btn-sm" href="/api/tiktok/connect" title="Reconnect if TikTok data stops loading"><RefreshCw className="icon" />Reconnect</a></td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+        )}
+        <p className="hint mt8">Connecting opens TikTok&apos;s sign-in. Tick every ad account you want the Hub to read, then you come back here. One connection can add several accounts.</p>
+      </Card>
+
       <Card icon={ShieldCheck} title="Team access" sub="Tick the shops each person works on. Admins see everything." className="mt16">
         {staff.length === 0 ? <Empty title="No team members yet" /> : (
           <div className="table-wrap"><table className="t">
@@ -123,7 +157,7 @@ export default function AdminPage() {
 
       {addShop && <FormModal title="Add shop" fields={[
         { k: 'name', label: 'Shop / brand name', required: true },
-        { k: 'advertiser_id', label: 'TikTok ad account', type: 'select', options: advertisers.map((a) => ({ v: a.advertiser_id, l: `${a.legacy_name ? a.legacy_name + ' · ' : ''}${a.advertiser_id}${linked.has(a.advertiser_id) ? ' (already linked)' : ''}` })), hint: 'Not listed? Use "Connect another TikTok ad account" in any shop’s settings.' },
+        { k: 'advertiser_id', label: 'TikTok ad account', type: 'select', options: advertisers.map((a) => ({ v: a.advertiser_id, l: `${a.legacy_name ? a.legacy_name + ' · ' : ''}${a.advertiser_id}${linked.has(a.advertiser_id) ? ' (already linked)' : ''}` })), hint: 'Not listed? Connect it under TikTok ad accounts on this page first.' },
         { k: 'store_id', label: 'TikTok Shop ID', hint: 'Filled in automatically when we already know it' },
       ]} onClose={() => setAddShop(false)} onSubmit={createShop} submitLabel="Add shop" />}
       {invite && <InviteModal ws={null} allowTeam onClose={() => setInvite(false)} onDone={load} />}

@@ -115,12 +115,8 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
           </div>
           <div className="row mt16">
             <button className="btn btn-primary" onClick={saveDetails}>Save</button>
-            {isAdmin && <button className="btn" onClick={async () => {
-              const r = await fetch('https://gmv.elevatecarts.com/api/tiktok-connect').then((x) => x.json()).catch(() => null);
-              if (r?.url) window.open(r.url, '_blank'); else toast('Could not start the TikTok connection', true);
-            }}>Connect another TikTok ad account</button>}
           </div>
-          {isAdmin && <p className="hint mt8">Connecting opens TikTok&apos;s authorization in a new tab. When it finishes, come back and pick the account above.</p>}
+          {isAdmin && <p className="hint mt8">Ad account not in the list? Connect it in <a href="/admin#tiktok">Admin, TikTok ad accounts</a>.</p>}
         </Card>
       </div>
       {invite && <InviteModal ws={ws} wsName={shop.name} allowTeam={isAdmin} onClose={() => setInvite(false)} onDone={loadPeople} />}

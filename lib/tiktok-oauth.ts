@@ -1,0 +1,20 @@
+import crypto from 'crypto';
+import { SERVER_SECRET } from './supabase-server';
+
+export const TT_APP_ID = process.env.TIKTOK_APP_ID || '7636709605757681681';
+export const TT_APP_SECRET = process.env.TIKTOK_APP_SECRET || '';
+
+const sign = (s: string) => crypto.createHmac('sha256', SERVER_SECRET).update(s).digest('hex').slice(0, 32);
+
+/** State = user id + time, signed, so a callback can't be forged or replayed later. */
+export function makeState(userId: string) {
+  const body = `${userId}.${Date.now()}`;
+  return Buffer.from(`${body}.${sign(body)}`).toString('base64url');
+}
+export function readState(state: string, userId: string) {
+  try {
+    const [uid, ts, sig] = Buffer.from(state, 'base64url').toString().split('.');
+    if (uid !== userId || sig !== sign(`${uid}.${ts}`)) return false;
+    return Date.now() - Number(ts) < 30 * 60 * 1000;
+  } catch { return false; }
+}
