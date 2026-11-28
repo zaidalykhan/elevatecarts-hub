@@ -85,9 +85,9 @@ function GmvInner({ ws }: { ws: string }) {
       {r && (
         <div className="grid g4" style={{ marginBottom: 18 }}>
           <Stat night label="Revenue" icon={TrendingUp} value={money(r.totals.revenue)} foot={<><b style={{ color: '#fff' }}>{roas(r.totals.roas)}</b> ROAS on {money(r.totals.spend)} spend</>} spark={r.daily.map((d) => d.revenue)} />
-          <Stat label="Pause candidates" icon={PauseCircle} value={counts.pause} tone={counts.pause ? 'no' : 'ok'} foot={counts.pause ? <>about <b className="down">{money(tagged.filter((x) => x.tag === 'pause').reduce((a, x) => a + Math.max(0, x.c.spend - x.c.revenue / roasT), 0) / days)}/day</b> above target</> : 'Nothing wasting budget'} />
-          <Stat label="Scale candidates" icon={Megaphone} value={counts.scale} tone={counts.scale ? 'ok' : undefined} foot={`ROAS 1.3x over target with 3+ orders`} />
-          <Stat label="Wearing out" icon={Flame} value={counts.watch} foot="performance falling vs prior period" />
+          <Stat label="Pause candidates" icon={PauseCircle} value={partial ? '…' : counts.pause} tone={counts.pause ? 'no' : 'ok'} foot={partial ? 'Reading videos…' : counts.pause ? <>about <b className="down">{money(tagged.filter((x) => x.tag === 'pause').reduce((a, x) => a + Math.max(0, x.c.spend - x.c.revenue / roasT), 0) / days)}/day</b> above target</> : 'Nothing wasting budget'} />
+          <Stat label="Scale candidates" icon={Megaphone} value={partial ? '…' : counts.scale} tone={counts.scale ? 'ok' : undefined} foot={`ROAS 1.3x over target with 3+ orders`} />
+          <Stat label="Wearing out" icon={Flame} value={partial ? '…' : counts.watch} foot="performance falling vs prior period" />
         </div>
       )}
 

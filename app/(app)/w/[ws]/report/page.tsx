@@ -71,7 +71,7 @@ export default function ReportPage({ params }: { params: { ws: string } }) {
           <div className="grid g2">
             <Card icon={Trophy} title="Top videos" sub="By revenue this week">
               {d.top.length === 0 ? <Empty title="No video sales this week" /> : d.top.map((x: any, i: number) => (
-                <div key={i} className="list-item center"><span className="num-font" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--text-dim)' }}>{i + 1}</span><Avatar name={x.creator || 'V'} /><div className="grow" style={{ minWidth: 0 }}><div className="brief-title trunc">{x.creator ? '@' + x.creator : 'Unattributed video'}</div><div className="brief-detail trunc">{x.product}</div></div><div style={{ textAlign: 'right' }}><b>{money(x.revenue)}</b><div className="small dim">{x.orders} orders · {roas(x.roas)}</div></div></div>
+                <div key={i} className="list-item center"><span className="num-font" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--text-dim)' }}>{i + 1}</span><Avatar name={x.creator || 'V'} /><div className="grow" style={{ minWidth: 0 }}><div className="brief-title trunc">{x.creator || 'Unattributed video'}</div><div className="brief-detail trunc">{x.product}</div></div><div style={{ textAlign: 'right' }}><b>{money(x.revenue)}</b><div className="small dim">{x.orders} orders · {roas(x.roas)}</div></div></div>
               ))}
             </Card>
             <Card icon={Users} title="Creator program" sub="What the creator team delivered" pad>
