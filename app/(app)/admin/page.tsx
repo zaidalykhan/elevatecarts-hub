@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Plus, UserPlus, Store, ShieldCheck, Users, Mail } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Plus, UserPlus, Store, ShieldCheck, Users, Mail, Map as MapIcon } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -12,6 +13,7 @@ import { fmtDate } from '@/lib/dates';
 
 export default function AdminPage() {
   const { isAdmin, workspaces, reload, toast } = useSession();
+  const router = useRouter();
   const [advertisers, setAdvertisers] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
@@ -36,9 +38,10 @@ export default function AdminPage() {
 
   async function createShop(v: Record<string, any>) {
     const a = advertisers.find((x) => x.advertiser_id === v.advertiser_id);
-    const { error } = await sb().from('hub_workspaces').insert({ name: v.name, advertiser_id: v.advertiser_id || null, store_id: v.store_id || a?.store_id || null });
+    const { data: created, error } = await sb().from('hub_workspaces').insert({ name: v.name, advertiser_id: v.advertiser_id || null, store_id: v.store_id || a?.store_id || null }).select('id').single();
     if (error) return error.message;
-    toast('Shop added'); setAddShop(false); reload();
+    toast('Shop added. Start its growth playbook next.'); setAddShop(false); await reload();
+    if (created?.id) router.push(`/w/${created.id}/playbook`);
   }
   async function setRole(p: any, agency_role: string) {
     const { error } = await sb().from('hub_profiles').update({ agency_role }).eq('user_id', p.user_id);
@@ -58,6 +61,7 @@ export default function AdminPage() {
   return (
     <div className="page">
       <PageHead kicker="Admin" title="Shops and people" sub="Add shops, link TikTok ad accounts and decide who sees what.">
+        <Link href="/admin/playbook" className="btn"><MapIcon className="icon" />Playbook template</Link>
         <button className="btn" onClick={() => setInvite(true)}><UserPlus className="icon" />Invite team member</button>
         <button className="btn btn-primary" onClick={() => setAddShop(true)}><Plus className="icon" />Add shop</button>
       </PageHead>

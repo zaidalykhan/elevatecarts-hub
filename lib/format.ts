@@ -40,3 +40,18 @@ export function initials(name?: string | null): string {
 export function cls(...xs: (string | false | null | undefined)[]): string {
   return xs.filter(Boolean).join(' ');
 }
+
+/** 'Etc/GMT+5' means UTC-5 (the sign is inverted in IANA names). Show something people recognise. */
+export function tzLabel(tz: string): string {
+  const m = tz.match(/^Etc\/GMT([+-])(\d+)$/);
+  if (m) return `UTC${m[1] === '+' ? '−' : '+'}${m[2]}`;
+  return tz.replace(/_/g, ' ').replace('America/', '').replace('New York', 'New York (ET)');
+}
+
+export function ago(iso?: string | null): string {
+  if (!iso) return '';
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  return `${Math.floor(s / 3600)} h ago`;
+}

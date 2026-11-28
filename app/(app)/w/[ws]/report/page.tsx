@@ -60,7 +60,7 @@ export default function ReportPage({ params }: { params: { ws: string } }) {
         <Card><Empty icon={FileText} title="No report yet" action={edit ? <button className="btn btn-primary" onClick={() => generate(false)}>Build last week&apos;s report</button> : null}>The first report is created next Monday.</Empty></Card>
       ) : (
         <div className="stack">
-          {sel.summary && <Card night icon={Sparkles} title="The week in one paragraph" sub={sel.sent_at ? `Emailed to the client ${fmtDate(sel.sent_at, true)}` : 'Not emailed yet'} pad><p style={{ fontSize: 16, lineHeight: 1.7, color: '#e4e4e7' }}>{sel.summary.replace(/^[^:]+: /, '')}</p></Card>}
+          {sel.summary && <Card night icon={Sparkles} title="The week in one paragraph" sub={sel.sent_at ? `Emailed to the client ${fmtDate(sel.sent_at, true)}` : 'Not emailed yet'} pad><p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--text)' }}>{sel.summary.replace(/^[^:]+: /, '')}</p></Card>}
           <div className="grid g5">
             <Stat icon={DollarSign} label="GMV Max revenue" value={money(d.gmv.revenue)} delta={change(d.gmv.revenue, d.prev.revenue)} foot="vs week before" />
             <Stat icon={Wallet} label="Ad spend" value={money(d.gmv.spend)} delta={change(d.gmv.spend, d.prev.spend)} deltaGoodWhenUp={false} foot="vs week before" />

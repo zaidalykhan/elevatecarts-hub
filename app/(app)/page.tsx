@@ -7,7 +7,8 @@ import { useSession, type Workspace } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
 import { Card, Empty, Skeleton, Stat, Delta, Area } from '@/components/ui';
 import { money, roas, change, cls, initials } from '@/lib/format';
-import { daysInMonth } from '@/lib/dates';
+import { daysInMonth, opsToday } from '@/lib/dates';
+import { summarize } from '@/lib/playbook';
 import { sb } from '@/lib/supabase';
 
 type Pulse = {
@@ -42,7 +43,7 @@ function health(p: Pulse | undefined): { tone: 'ok' | 'warn' | 'no' | 'dim'; lab
   return score >= 3 ? { tone: 'no', label: 'Needs attention' } : score >= 1 ? { tone: 'warn', label: 'Watch' } : { tone: 'ok', label: 'On track' };
 }
 
-function ShopCard({ w, p, tasks }: { w: Workspace; p?: Pulse; tasks: number }) {
+function ShopCard({ w, p, tasks, pb }: { w: Workspace; p?: Pulse; tasks: number; pb?: { pct: number; phase: string; n: number; overdue: number } }) {
   const h = health(p);
   const ok = p && !p.error;
   const goal = p?.targets?.gmv_goal;
@@ -57,7 +58,7 @@ function ShopCard({ w, p, tasks }: { w: Workspace; p?: Pulse; tasks: number }) {
           <span className="shop-mark">{initials(w.name)}</span>
           <div style={{ minWidth: 0 }}>
             <h3 className="trunc" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.02em' }}>{w.name}</h3>
-            <div className="small dim">{tasks} open task{tasks === 1 ? '' : 's'}</div>
+            <div className="small dim trunc">{pb ? <>Phase {pb.n} · {pb.phase} · <b style={{ color: 'var(--text)' }}>{Math.round(pb.pct * 100)}%</b>{pb.overdue ? <span className="down"> · {pb.overdue} overdue</span> : null}</> : 'Playbook not started'}</div>
           </div>
         </div>
         <span className={cls('badge', h.tone === 'ok' ? 'ok' : h.tone === 'no' ? 'no' : h.tone === 'warn' ? 'warn' : '')}>{h.label}</span>
@@ -96,6 +97,7 @@ export default function Home() {
   const router = useRouter();
   const [pulse, setPulse] = useState<Record<string, Pulse>>({});
   const [tasks, setTasks] = useState<Record<string, number>>({});
+  const [pbs, setPbs] = useState<Record<string, { pct: number; phase: string; n: number; overdue: number }>>({});
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -116,6 +118,13 @@ export default function Home() {
       const m: Record<string, number> = {};
       (data || []).forEach((t: any) => { if (t.workspace_id) m[t.workspace_id] = (m[t.workspace_id] || 0) + 1; });
       setTasks(m);
+    });
+    sb().from('hub_playbook_items').select('workspace_id, phase, status, due_date').then(({ data }) => {
+      const by: Record<string, any[]> = {};
+      (data || []).forEach((x: any) => (by[x.workspace_id] ||= []).push(x));
+      const out: Record<string, { pct: number; phase: string; n: number; overdue: number }> = {};
+      Object.entries(by).forEach(([k, xs]) => { const s = summarize(xs, opsToday()); out[k] = { pct: s.pct, phase: s.current.short, n: s.current.n, overdue: s.overdue }; });
+      setPbs(out);
     });
   }, [isStaff, workspaces, tick]);
 
@@ -170,7 +179,7 @@ export default function Home() {
       {workspaces.length === 0 ? (
         <Card><Empty icon={Store} title="No shops yet" action={isAdmin ? <Link href="/admin" className="btn btn-primary">Add your first shop<ArrowRight className="icon" /></Link> : null}>Shops you are assigned to will show up here.</Empty></Card>
       ) : (
-        <div className="grid g3">{sorted.map((w) => <ShopCard key={w.id} w={w} p={pulse[w.id]} tasks={tasks[w.id] || 0} />)}</div>
+        <div className="grid g3">{sorted.map((w) => <ShopCard key={w.id} w={w} p={pulse[w.id]} tasks={tasks[w.id] || 0} pb={pbs[w.id]} />)}</div>
       )}
     </div>
   );

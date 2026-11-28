@@ -12,7 +12,7 @@ import { PageHead } from '@/components/Shell';
 import { Card, Stat, Empty, DailyChart, Skeleton, Badge, Ring, Avatar, useLocal } from '@/components/ui';
 import { RangePicker } from '@/components/RangePicker';
 import { ActionModal, type ActionKind } from '@/components/ActionModal';
-import { money, roas, change, num, cls } from '@/lib/format';
+import { money, roas, change, num, cls, tzLabel, ago } from '@/lib/format';
 import { daysInMonth, fmtDate, RANGE_LABELS, type RangeKey } from '@/lib/dates';
 import { sb } from '@/lib/supabase';
 import type { Creative } from '@/lib/tiktok';
@@ -68,7 +68,8 @@ export default function Overview({ params }: { params: { ws: string } }) {
       <PageHead kicker={r ? `${RANGE_LABELS[range]} · ${fmtDate(r.start)} to ${fmtDate(r.end)}` : 'Shop overview'} title={shop.name}
         sub={r && !partial ? (high ? <>There {high === 1 ? 'is' : 'are'} <b className="down">{high} urgent item{high === 1 ? '' : 's'}</b> in today&apos;s brief.</> : 'Nothing urgent today. Spend is in line with targets.') : 'GMV Max performance, today’s priorities and what changed.'}>
         <RangePicker value={range} onChange={setRange} />
-        <button className="btn btn-icon" onClick={refresh} aria-label="Refresh" title="Refresh from TikTok"><RefreshCw className="icon" /></button>
+        {data?.fetchedAt && !loading && <span className="updated">Updated {ago(data.fetchedAt)}</span>}
+        <button className="btn btn-icon" onClick={refresh} aria-label="Refresh" title="Refresh from TikTok" disabled={loading}><RefreshCw className={cls('icon', loading && 'spin')} /></button>
         {edit && <button className="btn btn-dark" onClick={() => setAct({ kind: 'note' })}><NotebookPen className="icon" />Log a change</button>}
       </PageHead>
 
@@ -77,6 +78,14 @@ export default function Overview({ params }: { params: { ws: string } }) {
       )}
       {error && <div className="alert err" style={{ marginBottom: 16 }}><AlertTriangle className="icon" /><span>{error.includes('permission') ? 'TikTok access for this ad account has expired. An admin can reconnect it in Shop settings.' : error}</span></div>}
 
+      {shop.advertiser_id && r && !t && edit && (
+        <div className="banner">
+          <span className="chip-icon"><Target className="icon" /></span>
+          <div className="grow"><b>No targets for this month yet.</b> <span className="muted">Set a GMV goal, budget, ROAS and CPO so the brief, pacing and shop health measure against your numbers.</span></div>
+          <Link href={`/w/${ws}/settings`} className="btn btn-primary btn-sm">Set targets<ArrowRight className="icon" /></Link>
+        </div>
+      )}
+
       {shop.advertiser_id && (
         <>
           <div className="grid g5">
@@ -84,7 +93,7 @@ export default function Overview({ params }: { params: { ws: string } }) {
               <>
                 <Stat night label="Revenue" icon={DollarSign} value={money(r.totals.revenue)} delta={change(r.totals.revenue, r.prevTotals.revenue)} foot="vs prior period" spark={series('revenue')} />
                 <Stat label="Ad spend" icon={Wallet} value={money(r.totals.spend)} delta={change(r.totals.spend, r.prevTotals.spend)} deltaGoodWhenUp={false} foot="vs prior" spark={series('spend')} sparkColor="#111114" />
-                <Stat label="ROAS" icon={Gauge} value={roas(r.totals.roas)} tone={r.totals.roas >= roasT ? 'ok' : 'no'} foot={<>Target <b style={{ color: 'var(--text)' }}>{roasT.toFixed(2)}x</b>{t?.roas_target ? '' : ' (campaign)'}</>} spark={(r.daily || []).map((d) => (d.spend ? d.revenue / d.spend : 0))} sparkColor={r.totals.roas >= roasT ? '#16a34a' : '#e11d48'} />
+                <Stat label="ROAS" icon={Gauge} value={roas(r.totals.roas)} tone={r.totals.roas >= roasT ? 'ok' : 'no'} foot={<>{t?.roas_target ? 'Target' : 'Campaign target'} <b style={{ color: 'var(--text)' }}>{roasT.toFixed(2)}x</b></>} spark={(r.daily || []).map((d) => (d.spend ? d.revenue / d.spend : 0))} sparkColor={r.totals.roas >= roasT ? '#16a34a' : '#e11d48'} />
                 <Stat label="Orders" icon={ShoppingBag} value={num(r.totals.orders)} delta={change(r.totals.orders, r.prevTotals.orders)} foot="vs prior" spark={series('orders')} sparkColor="#b43bdd" />
                 <Stat label="Cost per order" icon={Receipt} value={money(r.totals.cpo, { cents: true })} tone={t?.cpo_target ? (r.totals.cpo <= cpoT ? 'ok' : 'no') : undefined} foot={t?.cpo_target ? <>Target <b style={{ color: 'var(--text)' }}>{money(cpoT, { cents: true })}</b></> : 'No target set'} spark={(r.daily || []).map((d) => (d.orders ? d.spend / d.orders : 0))} sparkColor="#00a9e4" />
               </>
@@ -114,7 +123,7 @@ export default function Overview({ params }: { params: { ws: string } }) {
                     );
                   })}
               </Card>
-              <Card icon={TrendingUp} title="Revenue and ad spend" sub={r ? `${r.daily.length} days · account time zone ${r.tz.replace('_', ' ')}` : ''} pad>
+              <Card icon={TrendingUp} title="Revenue and ad spend" sub={r ? `${r.daily.length} days · dates in the ad account's time zone (${tzLabel(r.tz)})` : ''} pad>
                 {r ? <DailyChart days={r.daily} /> : <Skeleton h={230} />}
               </Card>
             </div>
@@ -125,7 +134,7 @@ export default function Overview({ params }: { params: { ws: string } }) {
                   <>
                     <div className="row" style={{ gap: 16 }}>
                       <div style={{ position: 'relative' }}>
-                        <Ring value={goal ? pulse.mtd.revenue / goal : 0} size={78} stroke={7} track="rgba(255,255,255,.1)" />
+                        <Ring value={goal ? pulse.mtd.revenue / goal : 0} size={78} stroke={7}  />
                         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 17 }}>{goal ? Math.round((pulse.mtd.revenue / goal) * 100) + '%' : '—'}</div>
                       </div>
                       <div className="grow">

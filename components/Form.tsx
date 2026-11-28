@@ -20,6 +20,7 @@ export function FormModal({ title, sub, fields, initial, onClose, onSubmit, subm
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [arm, setArm] = useState(false);
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
@@ -40,7 +41,7 @@ export function FormModal({ title, sub, fields, initial, onClose, onSubmit, subm
 
   return (
     <Modal title={title} sub={sub} onClose={onClose} footer={<>
-      {danger && <button className="btn btn-danger" style={{ marginRight: 'auto' }} onClick={async () => { if (confirm(`${danger.label}? This can't be undone.`)) { setBusy(true); await danger.onClick(); setBusy(false); } }} disabled={busy}>{danger.label}</button>}
+      {danger && <button className={arm ? 'btn btn-primary' : 'btn btn-danger'} style={{ marginRight: 'auto' }} onBlur={() => setArm(false)} onClick={async () => { if (!arm) { setArm(true); return; } setBusy(true); await danger.onClick(); setBusy(false); }} disabled={busy}>{arm ? 'Click again to confirm' : danger.label}</button>}
       <button className="btn" onClick={onClose}>Cancel</button>
       <button className="btn btn-primary" onClick={() => submit()} disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
     </>}>

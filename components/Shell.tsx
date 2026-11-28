@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LayoutGrid, Gauge, Zap, History, Users, Handshake, Package, CheckSquare, ShieldCheck, FileText,
+  LayoutGrid, Map as MapIcon, Gauge, Zap, History, Users, Handshake, Package, CheckSquare, ShieldCheck, FileText,
   Settings, Building2, ListTodo, Crown, ChevronsUpDown, LogOut, Menu, Check, KeyRound,
 } from 'lucide-react';
 import { useSession } from '@/lib/session';
@@ -19,17 +19,32 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [wsMenu, setWsMenu] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
   const [pending, setPending] = useState(0);
+  const [pbPct, setPbPct] = useState<number | null>(null);
+  const [navigating, setNavigating] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const wsId = path.startsWith('/w/') ? path.split('/')[2] : null;
   const ws = useMemo(() => workspaces.find((w) => w.id === wsId) || null, [workspaces, wsId]);
 
-  useEffect(() => { setOpen(false); setWsMenu(false); setUserMenu(false); }, [path]);
+  useEffect(() => { setOpen(false); setWsMenu(false); setUserMenu(false); setNavigating(false); }, [path]);
+  useEffect(() => {
+    // Thin gradient bar at the top while the next page loads.
+    const h = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement).closest('a');
+      if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey) return;
+      const href = a.getAttribute('href') || '';
+      if (href.startsWith('/') && !href.startsWith('/#') && href.split('#')[0] !== window.location.pathname) setNavigating(true);
+    };
+    document.addEventListener('click', h);
+    return () => document.removeEventListener('click', h);
+  }, []);
   useEffect(() => { if (wsId) try { localStorage.setItem('hub:lastWs', wsId); } catch { /* ignore */ } }, [wsId]);
   useEffect(() => {
     if (!wsId) return;
     sb().from('hub_approvals').select('id', { count: 'exact', head: true }).eq('workspace_id', wsId).eq('status', 'pending')
       .then(({ count }) => setPending(count || 0));
+    sb().from('hub_playbook_items').select('status').eq('workspace_id', wsId).neq('status', 'skipped')
+      .then(({ data }) => setPbPct(data && data.length ? Math.round((data.filter((x: any) => x.status === 'done').length / data.length) * 100) : null));
   }, [wsId, path]);
   useEffect(() => {
     const h = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setWsMenu(false); };
@@ -43,6 +58,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const shopNav = wsId ? [
     { href: `/w/${wsId}`, label: 'Overview', icon: LayoutGrid, exact: true },
+    { href: `/w/${wsId}/playbook`, label: 'Growth playbook', icon: MapIcon, pct: pbPct },
     { href: `/w/${wsId}/gmv`, label: 'GMV Max', icon: Gauge },
     { href: `/w/${wsId}/decisions`, label: 'Decision log', icon: History },
     { href: `/w/${wsId}/creators`, label: 'Creators', icon: Users },
@@ -71,6 +87,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app">
+      {navigating && <div className="route-bar" />}
       <aside className={cls('side', open && 'open')}>
         <Link href="/" className="side-brand">
           <img src="/logo.png" alt="" />
@@ -82,10 +99,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button className="ws-btn" onClick={() => setWsMenu(!wsMenu)} aria-haspopup="listbox" aria-expanded={wsMenu}>
               <span className="ws-mark">{ws ? initials(ws.name) : <Building2 className="icon" />}</span>
               <span className="grow" style={{ textAlign: 'left', minWidth: 0 }}>
-                <span className="trunc" style={{ display: 'block', fontWeight: 700, fontFamily: 'var(--font-head)' }}>{ws?.name || 'Choose a shop'}</span>
+                <span className="trunc" style={{ display: 'block', fontWeight: 800, fontFamily: 'var(--font-head)', letterSpacing: '-0.01em' }}>{ws?.name || 'Choose a shop'}</span>
                 <small>{ws ? (ws.advertiser_id ? 'TikTok connected' : 'TikTok not linked') : `${workspaces.length} shops`}</small>
               </span>
-              <ChevronsUpDown className="icon" style={{ color: '#71717a' }} />
+              <ChevronsUpDown className="icon" style={{ color: 'var(--text-dim)' }} />
             </button>
             {wsMenu && (
               <div className="menu" style={{ top: 46, left: 0, right: 0 }} role="listbox">
@@ -109,17 +126,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {shopNav.length > 0 && <div className="side-section">{ws?.name ? 'This shop' : 'Shop'}</div>}
         {shopNav.map((n: any) => (
           <Link key={n.href} href={n.href} className={cls('nav-link', isActive(n.href, n.exact) && 'active')}>
-            <n.icon className="icon" />{n.label}{n.count ? <span className="count">{n.count}</span> : null}
+            <n.icon className="icon" />{n.label}{n.count ? <span className="count">{n.count}</span> : n.pct !== undefined && n.pct !== null ? <span className="pct">{n.pct}%</span> : null}
           </Link>
         ))}
 
         <div className="side-foot" style={{ position: 'relative' }}>
           <Avatar name={profile?.name || profile?.email} ring />
           <div className="grow" style={{ minWidth: 0 }}>
-            <div className="trunc" style={{ fontWeight: 600, color: '#fff' }}>{profile?.name || profile?.email}</div>
+            <div className="trunc" style={{ fontWeight: 600 }}>{profile?.name || profile?.email}</div>
             <div className="small dim">{roleLabel}</div>
           </div>
-          <button className="btn btn-ghost btn-icon btn-sm" style={{ color: '#a1a1aa' }} onClick={() => setUserMenu(!userMenu)} aria-label="Account menu"><ChevronsUpDown className="icon" /></button>
+          <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setUserMenu(!userMenu)} aria-label="Account menu"><ChevronsUpDown className="icon" /></button>
           {userMenu && (
             <div className="menu" style={{ bottom: 56, left: 12, right: 12 }}>
               <Link href="/account"><KeyRound className="icon" />Account & password</Link>
@@ -147,6 +164,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
 }
 
 export function PageHead({ kicker, title, highlight, sub, children }: { kicker?: string; title: React.ReactNode; highlight?: string; sub?: React.ReactNode; children?: React.ReactNode }) {
+  useEffect(() => {
+    const t = [typeof title === 'string' ? title : '', highlight || ''].join(' ').trim();
+    if (t) document.title = `${t} · ElevateCarts Hub`;
+  }, [title, highlight]);
   return (
     <div className="page-head">
       <div style={{ minWidth: 0 }}>

@@ -1,5 +1,5 @@
 'use client';
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { RefreshCw, Search, Download, ExternalLink, ArrowDown, ArrowUp, Eye, Flame, PauseCircle, TrendingUp, Clapperboard, Gauge, Package, Megaphone, AlertTriangle, SearchX, Rocket, EyeOff, RotateCcw } from 'lucide-react';
 import { useSession } from '@/lib/session';
@@ -10,7 +10,7 @@ import { Card, Empty, Skeleton, Avatar, Badge, Drawer, DrawerHero, Stat, RoasPil
 import { creativeName, creativeSub } from '@/lib/creative';
 import { RangePicker } from '@/components/RangePicker';
 import { ActionModal, type ActionKind } from '@/components/ActionModal';
-import { money, roas, num, cls } from '@/lib/format';
+import { money, roas, num, cls, ago } from '@/lib/format';
 import { fmtDate, RANGE_LABELS, type RangeKey } from '@/lib/dates';
 import type { Creative, Campaign } from '@/lib/tiktok';
 
@@ -38,6 +38,7 @@ function GmvInner({ ws }: { ws: string }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<{ k: SortKey; d: 1 | -1 }>({ k: 'spend', d: -1 });
   const [open, setOpen] = useState<Creative | null>(null);
+  const [limit, setLimit] = useState(100);
   const [act, setAct] = useState<{ kind: ActionKind; c?: Creative | null; camp?: Campaign | null } | null>(null);
 
   const r = data?.report;
@@ -52,6 +53,7 @@ function GmvInner({ ws }: { ws: string }) {
     watch: tagged.filter((x) => x.tag === 'watch').length, excluded: tagged.filter((x) => x.tag === 'excluded').length,
   }), [tagged]);
 
+  useEffect(() => setLimit(100), [view, q, sort.k, sort.d, range]);
   const rows = useMemo(() => {
     const ql = q.toLowerCase();
     return tagged
@@ -76,7 +78,8 @@ function GmvInner({ ws }: { ws: string }) {
     <div className="page">
       <PageHead kicker="GMV Max" title="Campaign performance" sub={r ? `${RANGE_LABELS[range]} · ${fmtDate(r.start)} to ${fmtDate(r.end)} · targets ${roasT.toFixed(2)}x ROAS, ${money(cpoT, { cents: true })} CPO` : 'Loading TikTok data…'}>
         <RangePicker value={range} onChange={setRange} />
-        <button className="btn btn-icon" onClick={refresh} aria-label="Refresh"><RefreshCw className={cls('icon')} /></button>
+        {data?.fetchedAt && !loading && <span className="updated">Updated {ago(data.fetchedAt)}</span>}
+        <button className="btn btn-icon" onClick={refresh} aria-label="Refresh" disabled={loading}><RefreshCw className={cls('icon', loading && 'spin')} /></button>
       </PageHead>
 
       {error && <div className="alert err" style={{ marginBottom: 16 }}>{error}</div>}
@@ -84,7 +87,7 @@ function GmvInner({ ws }: { ws: string }) {
 
       {r && (
         <div className="grid g4" style={{ marginBottom: 18 }}>
-          <Stat night label="Revenue" icon={TrendingUp} value={money(r.totals.revenue)} foot={<><b style={{ color: '#fff' }}>{roas(r.totals.roas)}</b> ROAS on {money(r.totals.spend)} spend</>} spark={r.daily.map((d) => d.revenue)} />
+          <Stat night label="Revenue" icon={TrendingUp} value={money(r.totals.revenue)} foot={<><b style={{ color: 'var(--text)' }}>{roas(r.totals.roas)}</b> ROAS on {money(r.totals.spend)} spend</>} spark={r.daily.map((d) => d.revenue)} />
           <Stat label="Pause candidates" icon={PauseCircle} value={partial ? '…' : counts.pause} tone={counts.pause ? 'no' : 'ok'} foot={partial ? 'Reading videos…' : counts.pause ? <>about <b className="down">{money(tagged.filter((x) => x.tag === 'pause').reduce((a, x) => a + Math.max(0, x.c.spend - x.c.revenue / roasT), 0) / days)}/day</b> above target</> : 'Nothing wasting budget'} />
           <Stat label="Scale candidates" icon={Megaphone} value={partial ? '…' : counts.scale} tone={counts.scale ? 'ok' : undefined} foot={`ROAS 1.3x over target with 3+ orders`} />
           <Stat label="Wearing out" icon={Flame} value={partial ? '…' : counts.watch} foot="performance falling vs prior period" />
@@ -129,7 +132,7 @@ function GmvInner({ ws }: { ws: string }) {
                   {edit && <th />}
                 </tr></thead>
                 <tbody>
-                  {rows.slice(0, 300).map((c) => {
+                  {rows.slice(0, limit).map((c) => {
                     const tag = c.status === 'EXCLUDED' ? 'excluded' : classify(c, roasT, cpoT);
                     return (
                       <tr key={c.campaign_id + ':' + c.item_id + ':' + c.item_group_id} className="clickable" onClick={() => setOpen(c)}>
@@ -164,7 +167,13 @@ function GmvInner({ ws }: { ws: string }) {
                   })}
                 </tbody>
               </table>
-              {rows.length > 300 && <p className="small dim card-pad">Showing the top 300 by your sort. Use search or CSV for the rest.</p>}
+              {rows.length > limit && (
+                <div className="row" style={{ justifyContent: 'center', padding: 16, borderTop: '1px solid var(--border)', gap: 12 }}>
+                  <span className="small dim">Showing {limit} of {rows.length.toLocaleString()}</span>
+                  <button className="btn btn-sm" onClick={() => setLimit(limit + 200)}>Show 200 more</button>
+                  <button className="btn btn-sm btn-ghost" onClick={() => setLimit(rows.length)}>Show all</button>
+                </div>
+              )}
             </div>
           )}
         </Card>

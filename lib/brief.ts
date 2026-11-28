@@ -3,6 +3,7 @@
 import type { Creative, FullReport } from './tiktok';
 import { daysInMonth } from './dates';
 import { creativeName } from './creative';
+import { money } from './format';
 
 export type Targets = { gmv_goal?: number | null; ad_budget?: number | null; roas_target?: number | null; cpo_target?: number | null };
 
@@ -46,7 +47,7 @@ export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: {
   // Account health
   if (r.totals.spend > 0 && r.totals.roas < roasT * 0.9) {
     items.push({ kind: 'account', severity: 'high', title: `Account ROAS ${r.totals.roas.toFixed(2)}x is under the ${roasT.toFixed(2)}x target`,
-      detail: `Spent $${r.totals.spend.toFixed(0)} for $${r.totals.revenue.toFixed(0)} in this period. Start with the pause list below.`, impact: 1e6 });
+      detail: `Spent ${money(r.totals.spend)} for ${money(r.totals.revenue)} in this period. Start with the pause list below.`, impact: 1e6 });
   }
 
   // Pacing against the monthly goal
@@ -56,15 +57,15 @@ export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: {
     const gap = mtd.revenue - expected;
     const needPerDay = (Number(t.gmv_goal) - mtd.revenue) / Math.max(1, dim - day + 1);
     if (gap < -expected * 0.05) {
-      items.push({ kind: 'pacing', severity: gap < -expected * 0.15 ? 'high' : 'medium', title: `Behind pace by $${Math.abs(gap).toFixed(0)} this month`,
-        detail: `$${mtd.revenue.toFixed(0)} of $${Number(t.gmv_goal).toFixed(0)} GMV goal. Needs about $${needPerDay.toFixed(0)}/day for the rest of the month.`, impact: 1e5 });
+      items.push({ kind: 'pacing', severity: gap < -expected * 0.15 ? 'high' : 'medium', title: `Behind pace by ${money(Math.abs(gap))} this month`,
+        detail: `${money(mtd.revenue)} of ${money(Number(t.gmv_goal))} GMV goal. Needs about ${money(needPerDay)}/day for the rest of the month.`, impact: 1e5 });
     }
   }
   if (mtd && t?.ad_budget) {
     const dim = daysInMonth(mtd.today), day = Number(mtd.today.slice(8, 10));
     const expected = (Number(t.ad_budget) * day) / dim;
     if (mtd.spend > expected * 1.1) items.push({ kind: 'pacing', severity: 'medium', title: `Ad spend running ${(((mtd.spend - expected) / expected) * 100).toFixed(0)}% over budget pace`,
-      detail: `$${mtd.spend.toFixed(0)} spent vs $${expected.toFixed(0)} expected by today ($${Number(t.ad_budget).toFixed(0)} monthly budget).`, impact: 5e4 });
+      detail: `${money(mtd.spend)} spent vs ${money(expected)} expected by today (${money(Number(t.ad_budget))} monthly budget).`, impact: 5e4 });
   }
 
   const pauses = r.creatives.filter((c) => classify(c, roasT, cpoT) === 'pause');
@@ -74,11 +75,11 @@ export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: {
   if (pauses.length) {
     const waste = pauses.reduce((a, c) => a + Math.max(0, c.spend - c.revenue / roasT), 0) / days;
     items.push({ kind: 'pause', severity: 'high', title: `${pauses.length} video${pauses.length > 1 ? 's' : ''} burning budget`,
-      detail: `About $${waste.toFixed(0)}/day spent above what the ${roasT.toFixed(1)}x target allows. Review and exclude.`, impact: waste * 10 });
+      detail: `About ${money(waste)}/day spent above what the ${roasT.toFixed(1)}x target allows. Review and exclude.`, impact: waste * 10 });
   }
   pauses.slice(0, 3).forEach((c) => items.push({ kind: 'pause', severity: 'medium', creative: c,
     title: `Exclude ${creativeName(c)}`,
-    detail: c.orders === 0 ? `$${c.spend.toFixed(0)} spent, 0 orders` : `${c.roas.toFixed(2)}x ROAS on $${c.spend.toFixed(0)} spend`, impact: c.spend / days }));
+    detail: c.orders === 0 ? `${money(c.spend)} spent, 0 orders` : `${c.roas.toFixed(2)}x ROAS on ${money(c.spend)} spend`, impact: c.spend / days }));
 
   scales.slice(0, 3).forEach((c) => items.push({ kind: 'scale', severity: 'medium', creative: c,
     title: `Boost ${creativeName(c)}`,
@@ -90,7 +91,7 @@ export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: {
 
   // Product with spend and weak return
   r.products.filter((p) => p.spend > cpoT * 3 && p.roas < roasT * 0.7).slice(0, 2).forEach((p) => items.push({ kind: 'product', severity: 'medium',
-    title: `${p.name.slice(0, 48)} is under target`, detail: `${p.roas.toFixed(2)}x ROAS on $${p.spend.toFixed(0)}. Check price, stock and creatives.`, impact: p.spend / days }));
+    title: `${p.name} is under target`, detail: `${p.roas.toFixed(2)}x ROAS on ${money(p.spend)}. Check price, stock and creatives.`, impact: p.spend / days }));
 
   return items.sort((a, b) => (b.impact || 0) - (a.impact || 0));
 }
