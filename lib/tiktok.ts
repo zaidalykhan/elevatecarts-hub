@@ -13,16 +13,34 @@ export type Conn = { advertiser_id: string; store_id: string; access_token: stri
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// One shared throttle per advertiser: caps requests per second and, when TikTok says
+// "Too many requests", pauses every worker together instead of each one hammering on.
+const gates = new Map<string, { next: number; coolUntil: number }>();
+const MIN_GAP_MS = 90; // ~11 requests/second per advertiser
+async function gate(key: string) {
+  const g = gates.get(key) || { next: 0, coolUntil: 0 };
+  gates.set(key, g);
+  const now = Date.now();
+  const at = Math.max(now, g.next, g.coolUntil);
+  g.next = at + MIN_GAP_MS;
+  if (at > now) await sleep(at - now);
+}
+
 async function ttGet(conn: Conn, path: string, params: Record<string, unknown>) {
   const url = new URL(TT + path);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
-  // TikTok rate-limits bursts ("Too many requests"): back off and retry instead of dropping data.
+  const key = conn.advertiser_id;
   for (let attempt = 0; ; attempt++) {
+    await gate(key);
     const r = await fetch(url.toString(), { headers: { 'Access-Token': conn.access_token }, cache: 'no-store' });
     const j = await r.json().catch(() => ({ code: -1, message: 'Bad response from TikTok' }));
     if (j.code === 0) return j.data;
     const limited = r.status === 429 || /too many requests|rate limit/i.test(j.message || '') || j.code === 51021 || j.code === 40100;
-    if (limited && attempt < 5) { await sleep(700 * 2 ** attempt + Math.random() * 300); continue; }
+    if (limited && attempt < 4) {
+      const g = gates.get(key)!;
+      g.coolUntil = Math.max(g.coolUntil, Date.now() + 1200 * 2 ** attempt);
+      continue;
+    }
     throw new Error(j.message || 'TikTok error ' + j.code);
   }
 }

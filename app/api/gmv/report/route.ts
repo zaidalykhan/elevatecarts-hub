@@ -8,6 +8,7 @@ export const maxDuration = 60;
 
 const cache = new Map<string, { at: number; data: unknown }>();
 const TTL = 3 * 60 * 1000;
+const inflight = new Map<string, Promise<unknown>>();
 
 export async function GET(req: Request) {
   const u = new URL(req.url);
@@ -32,8 +33,15 @@ export async function GET(req: Request) {
     const cs = u.searchParams.get('start'), ce = u.searchParams.get('end');
     if (cs && ce && /^\d{4}-\d{2}-\d{2}$/.test(cs) && /^\d{4}-\d{2}-\d{2}$/.test(ce)) { start = cs; end = ce; }
 
+    // Two tabs asking for the same report share one TikTok pull.
+    let job = inflight.get(key) as Promise<Awaited<ReturnType<typeof fullReport>>> | undefined;
+    if (!job) {
+      job = fullReport(conn, start, end, tz, today, { viewRates: views, lite });
+      inflight.set(key, job);
+      job.finally(() => inflight.delete(key)).catch(() => {});
+    }
     const [report, targetsRes] = await Promise.all([
-      fullReport(conn, start, end, tz, today, { viewRates: views, lite }),
+      job,
       s.from('hub_targets').select('*').eq('workspace_id', ws).eq('month', monthStart(today)).maybeSingle(),
     ]);
     const data = { report, targets: targetsRes.data || null, fetchedAt: new Date().toISOString(), partial: lite };
@@ -41,6 +49,8 @@ export async function GET(req: Request) {
     return NextResponse.json(data);
   } catch (e: any) {
     console.error('[report]', ws, e?.message, e?.cause?.code || '');
+    // TikTok hiccup: show the last good numbers rather than an error screen.
+    if (hit) return NextResponse.json({ ...(hit.data as object), stale: true, staleReason: e.message });
     return NextResponse.json({ error: e.message || 'Could not load TikTok data' }, { status: 502 });
   }
 }
