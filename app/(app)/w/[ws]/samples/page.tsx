@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Upload } from 'lucide-react';
+import { Plus, Upload, PackageOpen, Percent, AlertTriangle, TrendingUp, Package } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -92,10 +92,10 @@ export default function SamplesPage({ params }: { params: { ws: string } }) {
       </PageHead>
 
       <div className="grid g4">
-        <Stat label="Waiting to ship" value={st.requested} foot="requested, not shipped" />
-        <Stat label="Post rate" value={st.shipped ? st.postRate.toFixed(0) + '%' : '—'} foot={`of ${st.shipped} shipped samples`} />
-        <Stat label="No post after 14 days" value={st.stale} tone={st.stale ? 'no' : undefined} foot="follow up or mark as no post" />
-        <Stat label="Sample return" value={st.cost ? (st.gmv / st.cost).toFixed(1) + 'x' : '—'} foot={`${money(st.gmv)} GMV on ${money(st.cost)} product`} />
+        <Stat night icon={PackageOpen} label="Waiting to ship" value={st.requested} foot="requested, not shipped" />
+        <Stat icon={Percent} label="Post rate" value={st.shipped ? st.postRate.toFixed(0) + '%' : '—'} foot={`of ${st.shipped} shipped samples`} />
+        <Stat icon={AlertTriangle} label="No post after 14 days" value={st.stale} tone={st.stale ? 'no' : undefined} foot="follow up or mark as no post" />
+        <Stat icon={TrendingUp} label="Sample return" value={st.cost ? (st.gmv / st.cost).toFixed(1) + 'x' : '—'} foot={`${money(st.gmv)} GMV on ${money(st.cost)} product`} />
       </div>
 
       <Card className="mt16">
@@ -104,7 +104,7 @@ export default function SamplesPage({ params }: { params: { ws: string } }) {
             {[['open', 'Open'], ['stale', 'Needs follow-up'], ['posted', 'Posted'], ['ghosted', 'No post'], ['all', 'All']].map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}
           </div>
         </div>
-        {!rows ? <div className="card-pad"><Skeleton h={160} /></div> : list.length === 0 ? <Empty title="No samples here" /> : (
+        {!rows ? <div className="card-pad"><Skeleton h={160} /></div> : list.length === 0 ? <Empty icon={Package} title="No samples here">Add samples as you send them, or import the rows from your sheet.</Empty> : (
           <div className="table-wrap"><table className="t">
             <thead><tr><th>Creator</th><th>Product</th><th>Status</th><th>Requested</th><th>Shipped</th><th className="num">Cost</th><th className="num">GMV</th></tr></thead>
             <tbody>{list.map((s) => (
@@ -113,7 +113,7 @@ export default function SamplesPage({ params }: { params: { ws: string } }) {
                 <td><div className="trunc" style={{ maxWidth: 220 }}>{s.product}{s.qty > 1 ? ` ×${s.qty}` : ''}</div></td>
                 <td onClick={(e) => e.stopPropagation()}>
                   {edit ? (
-                    <select className="select" style={{ height: 30, width: 130, fontSize: 12 }} value={s.status} onChange={(e) => quick(s, e.target.value)}>
+                    <select className="select" style={{ height: 30, width: 128, fontSize: 12, borderRadius: 999, fontWeight: 600 }} value={s.status} onChange={(e) => quick(s, e.target.value)}>
                       {SAMPLE_STATUS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
                     </select>
                   ) : <Badge tone={s.status === 'posted' ? 'ok' : s.status === 'ghosted' ? 'no' : undefined}>{label(SAMPLE_STATUS, s.status)}</Badge>}

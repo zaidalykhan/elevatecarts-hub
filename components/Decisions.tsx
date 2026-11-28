@@ -1,5 +1,6 @@
 'use client';
 import { Badge } from './ui';
+import { EyeOff, Eye, Rocket, Zap, Wallet, Target, PauseCircle, PlayCircle, NotebookPen } from 'lucide-react';
 import { money, roas } from '@/lib/format';
 
 const LABELS: Record<string, string> = {
@@ -26,4 +27,13 @@ export function ImpactLine({ c }: { c: any }) {
       ROAS {roas(c.before?.roas)} → {roas(c.after?.roas)} ({arrow(c.roas_delta, true)}), CPO {money(c.before?.cpo, { cents: true })} → {money(c.after?.cpo, { cents: true })} ({arrow(c.cpo_delta, false)}), spend {money(c.before?.spend)} → {money(c.after?.spend)}
     </div>
   );
+}
+
+const ICONS: Record<string, [any, string]> = {
+  remove_creative: [EyeOff, ''], add_creative: [Eye, 'info'], creative_boost: [Rocket, 'ok'], max_delivery: [Zap, 'ok'],
+  update_budget: [Wallet, 'warn'], update_roi: [Target, 'warn'], pause_campaign: [PauseCircle, ''], enable_campaign: [PlayCircle, 'ok'], note: [NotebookPen, 'dim'],
+};
+export function ActionIcon({ a }: { a: string }) {
+  const [I, tone] = ICONS[a] || [NotebookPen, 'dim'];
+  return <span className={'chip-icon ' + tone}><I className="icon" /></span>;
 }

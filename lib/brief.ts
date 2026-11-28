@@ -2,6 +2,7 @@
 // Software recommends, operators confirm. Nothing here changes anything on TikTok.
 import type { Creative, FullReport } from './tiktok';
 import { daysInMonth } from './dates';
+import { creativeName } from './creative';
 
 export type Targets = { gmv_goal?: number | null; ad_budget?: number | null; roas_target?: number | null; cpo_target?: number | null };
 
@@ -76,15 +77,15 @@ export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: {
       detail: `About $${waste.toFixed(0)}/day spent above what the ${roasT.toFixed(1)}x target allows. Review and exclude.`, impact: waste * 10 });
   }
   pauses.slice(0, 3).forEach((c) => items.push({ kind: 'pause', severity: 'medium', creative: c,
-    title: `Exclude ${c.creator ? '@' + c.creator : 'video ' + c.item_id}`,
+    title: `Exclude ${creativeName(c)}`,
     detail: c.orders === 0 ? `$${c.spend.toFixed(0)} spent, 0 orders` : `${c.roas.toFixed(2)}x ROAS on $${c.spend.toFixed(0)} spend`, impact: c.spend / days }));
 
   scales.slice(0, 3).forEach((c) => items.push({ kind: 'scale', severity: 'medium', creative: c,
-    title: `Boost ${c.creator ? '@' + c.creator : 'video ' + c.item_id}`,
+    title: `Boost ${creativeName(c)}`,
     detail: `${c.roas.toFixed(2)}x ROAS, ${c.orders} orders at $${c.cpo.toFixed(2)} CPO`, impact: (c.revenue / days) * 0.5 }));
 
   fatigued.slice(0, 2).forEach((c) => items.push({ kind: 'fatigue', severity: 'info', creative: c,
-    title: `${c.creator ? '@' + c.creator : 'Video ' + c.item_id} is wearing out`,
+    title: `${creativeName(c)} is wearing out`,
     detail: c.prior ? `ROAS ${c.prior.roas.toFixed(2)}x → ${c.roas.toFixed(2)}x vs prior period. Line up a replacement.` : `Fatigue score ${c.fatigue}. Line up a replacement.`, impact: c.spend / days / 2 }));
 
   // Product with spend and weak return

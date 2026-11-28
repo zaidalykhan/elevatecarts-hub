@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { NotebookPen, Eye, EyeOff } from 'lucide-react';
+import { NotebookPen, Eye, EyeOff, History, CheckCircle2, XCircle, Hourglass } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
 import { Card, Empty, Stat, Skeleton } from '@/components/ui';
-import { VerdictBadge, ImpactLine, actionLabel } from '@/components/Decisions';
+import { VerdictBadge, ImpactLine, actionLabel, ActionIcon } from '@/components/Decisions';
 import { ActionModal } from '@/components/ActionModal';
 import { money, roas } from '@/lib/format';
 
@@ -42,10 +42,10 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
       </PageHead>
 
       <div className="grid g4">
-        <Stat label="Changes made" value={stats.total} foot="through the Hub" />
-        <Stat label="Worked" value={stats.worked} tone="ok" foot={stats.judged ? `${Math.round((stats.worked / stats.judged) * 100)}% of checked changes` : 'Waiting on first checks'} />
-        <Stat label="Hurt results" value={stats.hurt} tone={stats.hurt ? 'no' : undefined} foot="worth reversing or learning from" />
-        <Stat label="Being checked" value={stats.checking} foot="results land after 3 days" />
+        <Stat night icon={History} label="Changes made" value={stats.total} foot="through the Hub" />
+        <Stat icon={CheckCircle2} label="Worked" value={stats.worked} tone="ok" foot={stats.judged ? `${Math.round((stats.worked / stats.judged) * 100)}% of checked changes` : 'Waiting on first checks'} />
+        <Stat icon={XCircle} label="Hurt results" value={stats.hurt} tone={stats.hurt ? 'no' : undefined} foot="worth reversing or learning from" />
+        <Stat icon={Hourglass} label="Being checked" value={stats.checking} foot="results land after 3 days" />
       </div>
 
       <Card className="mt16">
@@ -54,9 +54,10 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
             {([['all', 'All'], ['worked', 'Worked'], ['hurt', 'Hurt'], ['checking', 'Checking'], ['note', 'Notes']] as [F, string][]).map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}
           </div>
         </div>
-        {!rows ? <div className="card-pad stack"><Skeleton h={40} /><Skeleton h={40} /><Skeleton h={40} /></div> : list.length === 0 ? <Empty title="Nothing logged yet">Exclude, boost or change a campaign from GMV Max and it shows up here.</Empty> : (
+        {!rows ? <div className="card-pad stack"><Skeleton h={40} /><Skeleton h={40} /><Skeleton h={40} /></div> : list.length === 0 ? <Empty icon={History} title="Nothing logged yet">Exclude, boost or change a campaign from GMV Max and it shows up here.</Empty> : (
           list.map((d) => (
-            <div key={d.id} className="brief-item" style={{ alignItems: 'flex-start' }}>
+            <div key={d.id} className="list-item">
+              <ActionIcon a={d.action} />
               <div className="grow" style={{ minWidth: 0 }}>
                 <div className="row wrap" style={{ gap: 8 }}>
                   <span className="brief-title">{actionLabel(d.action)}</span>
@@ -67,7 +68,7 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
                   {d.params?.budget ? ` · ${money(d.params.budget)} budget` : ''}{d.params?.hours ? ` for ${d.params.hours}h` : ''}{d.params?.roas_bid ? ` · target ${d.params.roas_bid}x` : ''}
                   {d.before ? ` · before: ${roas(d.before.roas)} ROAS on ${money(d.before.spend)} over ${d.before.days}d` : ''}
                 </div>
-                {d.reason && <div className="small mt8" style={{ background: 'var(--bg-alt)', padding: '8px 10px', borderRadius: 10 }}>{d.reason}</div>}
+                {d.reason && <div className="note-box mt8">{d.reason}</div>}
                 {d.api_error && <div className="small down mt8">TikTok error: {d.api_error}</div>}
                 {d.check_3d && <div className="mt8"><ImpactLine c={d.check_3d} /></div>}
                 {d.check_7d && <div className="mt8"><ImpactLine c={d.check_7d} /></div>}

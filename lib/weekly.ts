@@ -28,9 +28,10 @@ export async function buildWeekly(db: SupabaseClient, ws: string, conn: Conn): P
 }
 
 export function weeklySummary(name: string, w: WeeklyData): string {
+  const $ = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
   const ch = (a: number, b: number) => (b ? `${a >= b ? 'up' : 'down'} ${Math.abs(((a - b) / b) * 100).toFixed(0)}%` : 'no prior week');
   const lines = [
-    `${name}: GMV Max revenue $${w.gmv.revenue.toFixed(0)} (${ch(w.gmv.revenue, w.prev.revenue)}) on $${w.gmv.spend.toFixed(0)} spend, ${w.gmv.roas.toFixed(2)}x ROAS, ${w.gmv.orders} orders.`,
+    `GMV Max revenue was ${$(w.gmv.revenue)} (${ch(w.gmv.revenue, w.prev.revenue)} on the week before) on ${$(w.gmv.spend)} of ad spend: ${w.gmv.roas.toFixed(2)}x ROAS across ${w.gmv.orders.toLocaleString('en-US')} orders.`,
   ];
   if (w.stats.decisions) lines.push(`${w.stats.decisions} optimizations made${w.stats.worked ? `, ${w.stats.worked} confirmed as improving results` : ''}.`);
   if (w.stats.posted) lines.push(`${w.stats.posted} retainer videos posted.`);

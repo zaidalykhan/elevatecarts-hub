@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { UserPlus, Trash2 } from 'lucide-react';
+import { UserPlus, Trash2, Target, Users, Link2, Store } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -65,7 +65,7 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
     <div className="page" style={{ maxWidth: 980 }}>
       <PageHead kicker="Shop settings" title={shop.name} />
       <div className="stack">
-        <Card title="Monthly targets" sub="The brief, pacing bars and shop health all measure against these" pad>
+        <Card icon={Target} title="Monthly targets" sub="The brief, pacing bars and shop health all measure against these" pad>
           <div className="row" style={{ marginBottom: 16 }}>
             <div className="seg"><button className={month === thisMonth ? 'on' : ''} onClick={() => setMonth(thisMonth)}>{fmtDate(thisMonth, true).replace(/ 1,/, '')}</button><button className={month === nextMonth ? 'on' : ''} onClick={() => setMonth(nextMonth)}>{fmtDate(nextMonth, true).replace(/ 1,/, '')}</button></div>
           </div>
@@ -78,18 +78,18 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
           <button className="btn btn-primary mt16" onClick={saveTargets}>Save targets</button>
         </Card>
 
-        <Card title="People with access" sub="Clients see this shop only, read-only, and can approve requests" action={<button className="btn btn-sm btn-primary" onClick={() => setInvite(true)}><UserPlus className="icon" />Invite</button>}>
+        <Card icon={Users} title="People with access" sub="Clients see this shop only, read-only, and can approve requests" action={<button className="btn btn-sm btn-primary" onClick={() => setInvite(true)}><UserPlus className="icon" />Invite</button>}>
           {people.members.length === 0 && people.invites.length === 0 ? <Empty title="Only admins can see this shop" /> : (
             <>
               {people.members.map((m) => (
-                <div key={m.user_id} className="brief-item" style={{ alignItems: 'center' }}>
+                <div key={m.user_id} className="list-item center">
                   <Avatar name={m.name || m.email} /><div className="grow"><div className="brief-title">{m.name || m.email}</div><div className="brief-detail">{m.email}</div></div>
                   <Badge tone={m.role === 'team' ? 'accent' : 'info'}>{m.role === 'team' ? 'Team' : 'Client'}</Badge>
                   {isAdmin && <button className="btn btn-ghost btn-icon btn-sm" onClick={() => removeMember(m.user_id)} aria-label="Remove"><Trash2 className="icon" /></button>}
                 </div>
               ))}
               {people.invites.map((i) => (
-                <div key={i.id} className="brief-item" style={{ alignItems: 'center' }}>
+                <div key={i.id} className="list-item center">
                   <Avatar name={i.email} /><div className="grow"><div className="brief-title">{i.email}</div><div className="brief-detail">Invited {fmtDate(i.created_at)}, hasn&apos;t signed in yet</div></div>
                   <Badge>{i.role === 'team' ? 'Team' : 'Client'} · pending</Badge>
                   {isAdmin && <button className="btn btn-ghost btn-icon btn-sm" onClick={() => cancelInvite(i.id)} aria-label="Cancel invite"><Trash2 className="icon" /></button>}
@@ -99,7 +99,7 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
           )}
         </Card>
 
-        <Card title="Shop details and TikTok connection" pad>
+        <Card icon={Link2} title="Shop details and TikTok connection" sub={shop.advertiser_id ? 'Linked to a TikTok ad account' : 'Not linked yet'} pad>
           <div className="grid g2">
             <div className="field"><label>Shop name</label><input className="input" value={details.name} onChange={(e) => setDetails({ ...details, name: e.target.value })} disabled={!isAdmin} /></div>
             <div className="field"><label>TikTok ad account (advertiser ID)</label>

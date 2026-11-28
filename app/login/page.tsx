@@ -1,6 +1,7 @@
 'use client';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { Gauge, History, Users, Mail, Lock, ArrowRight } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 
 function LoginForm() {
@@ -35,35 +36,46 @@ function LoginForm() {
   }
 
   return (
-    <div className="auth-wrap">
-      <div className="auth-card">
-        <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <img src="/logo.png" alt="ElevateCarts" style={{ height: 44, margin: '0 auto 14px', display: 'block' }} />
-          <div className="kicker">ElevateCarts Hub</div>
-          <h1 className="page-title" style={{ fontSize: 28 }}>Sign in</h1>
-          <p className="page-sub">Your TikTok Shop, GMV Max and creators in one place.</p>
+    <div className="auth-split">
+      <aside className="auth-night">
+        <div className="row" style={{ gap: 11 }}>
+          <img src="/logo.png" alt="" style={{ height: 32 }} />
+          <div><b style={{ fontFamily: 'var(--font-head)', fontSize: 18, fontWeight: 800, letterSpacing: '-0.03em' }}>ElevateCarts</b><div style={{ fontSize: 10, letterSpacing: '.12em', textTransform: 'uppercase', color: '#a1a1aa', fontWeight: 700 }}>Hub</div></div>
         </div>
-        <form className="card card-pad stack" onSubmit={submit}>
-          <div className="seg" style={{ alignSelf: 'center' }}>
-            <button type="button" className={mode === 'password' ? 'on' : ''} onClick={() => setMode('password')}>Password</button>
-            <button type="button" className={mode === 'link' ? 'on' : ''} onClick={() => setMode('link')}>Email me a link</button>
-          </div>
-          <div className="field">
-            <label htmlFor="email">Work email</label>
-            <input id="email" className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@brand.com" />
-          </div>
-          {mode === 'password' && (
-            <div className="field">
-              <label htmlFor="pw">Password</label>
-              <input id="pw" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <h2>Every shop, creator and dollar of <span className="grad-text">GMV Max</span> in one place.</h2>
+        <p>The tool the ElevateCarts team runs your TikTok Shop on. Clients see the same numbers we do.</p>
+        <div className="auth-chips">
+          <div><span className="chip-icon"><Gauge className="icon" /></span>Live GMV Max data straight from TikTok</div>
+          <div><span className="chip-icon"><History className="icon" /></span>Every change logged, and checked for results</div>
+          <div><span className="chip-icon"><Users className="icon" /></span>Creators, retainers and samples in one pipeline</div>
+        </div>
+      </aside>
+      <main className="auth-form">
+        <div className="auth-card">
+          <div className="kicker">ElevateCarts Hub</div>
+          <h1 className="page-title" style={{ fontSize: 32 }}>Welcome <span className="grad-text">back</span></h1>
+          <p className="page-sub" style={{ marginBottom: 24 }}>Sign in to see how your shop is doing.</p>
+          <form className="stack" onSubmit={submit}>
+            <div className="seg" style={{ alignSelf: 'flex-start' }}>
+              <button type="button" className={mode === 'password' ? 'on' : ''} onClick={() => setMode('password')}>Password</button>
+              <button type="button" className={mode === 'link' ? 'on' : ''} onClick={() => setMode('link')}>Email me a link</button>
             </div>
-          )}
-          {msg && <div className={`alert ${msg.t}`}>{msg.m}</div>}
-          <button className="btn btn-primary" style={{ height: 42 }} disabled={busy}>{busy ? 'One moment…' : mode === 'password' ? 'Sign in' : 'Send sign-in link'}</button>
-          {mode === 'password' && <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>Forgot password?</button>}
-          <p className="hint" style={{ textAlign: 'center' }}>Clients: use the email your ElevateCarts manager invited.</p>
-        </form>
-      </div>
+            <div className="field">
+              <label htmlFor="email">Work email</label>
+              <div className="input-icon"><Mail className="icon" /><input id="email" className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@brand.com" /></div>
+            </div>
+            {mode === 'password' && (
+              <div className="field">
+                <div className="row between"><label htmlFor="pw">Password</label><button type="button" className="link" style={{ fontSize: 12 }} onClick={reset}>Forgot password?</button></div>
+                <div className="input-icon"><Lock className="icon" /><input id="pw" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+              </div>
+            )}
+            {msg && <div className={`alert ${msg.t}`}>{msg.m}</div>}
+            <button className="btn btn-primary" style={{ height: 48, fontSize: 15 }} disabled={busy}>{busy ? 'One moment…' : mode === 'password' ? 'Sign in' : 'Send sign-in link'}<ArrowRight className="icon" /></button>
+            <p className="hint" style={{ textAlign: 'center' }}>Clients: use the email your ElevateCarts manager invited.</p>
+          </form>
+        </div>
+      </main>
     </div>
   );
 }

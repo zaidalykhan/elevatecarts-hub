@@ -2,11 +2,11 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, RefreshCw, ArrowRight } from 'lucide-react';
+import { Plus, RefreshCw, ArrowRight, TrendingUp, Wallet, CalendarRange, AlertTriangle, Store } from 'lucide-react';
 import { useSession, type Workspace } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
-import { Card, Empty, Spark, Skeleton } from '@/components/ui';
-import { money, roas, change, cls } from '@/lib/format';
+import { Card, Empty, Skeleton, Stat, Delta, Area } from '@/components/ui';
+import { money, roas, change, cls, initials } from '@/lib/format';
 import { daysInMonth } from '@/lib/dates';
 import { sb } from '@/lib/supabase';
 
@@ -17,6 +17,7 @@ type Pulse = {
   prev7: { spend: number; revenue: number; orders: number; roas: number };
   yesterday: { spend: number; revenue: number; orders: number; roas: number };
   spark: number[];
+  sparkSpend?: number[];
   targets: { gmv_goal?: number; roas_target?: number; ad_budget?: number } | null;
   error?: string;
 };
@@ -42,45 +43,46 @@ function health(p: Pulse | undefined): { tone: 'ok' | 'warn' | 'no' | 'dim'; lab
 
 function ShopCard({ w, p, tasks }: { w: Workspace; p?: Pulse; tasks: number }) {
   const h = health(p);
-  const goal = p?.targets?.gmv_goal;
-  const pctOfGoal = goal && p && !p.error ? Math.min(100, (p.mtd.revenue / goal) * 100) : 0;
   const ok = p && !p.error;
-  const expectedPct = ok ? (Number(p.today.slice(8, 10)) / daysInMonth(p.today)) * 100 : 0;
-  const c7 = ok ? change(p.last7.revenue, p.prev7.revenue) : null;
+  const goal = p?.targets?.gmv_goal;
+  const pctOfGoal = goal && ok ? Math.min(100, (p!.mtd.revenue / goal) * 100) : 0;
+  const expectedPct = ok ? (Number(p!.today.slice(8, 10)) / daysInMonth(p!.today)) * 100 : 0;
+  const c7 = ok ? change(p!.last7.revenue, p!.prev7.revenue) : null;
+  const rt = p?.targets?.roas_target;
   return (
-    <Link href={`/w/${w.id}`} className="card" style={{ display: 'block', padding: 20 }}>
-      <div className="row between">
-        <div className="row" style={{ minWidth: 0 }}>
-          <span className={cls('dot', h.tone)} />
-          <h3 className="trunc" style={{ fontSize: 16 }}>{w.name}</h3>
+    <Link href={`/w/${w.id}`} className="card card-link shop-card">
+      <div className="row between" style={{ gap: 12 }}>
+        <div className="row" style={{ minWidth: 0, gap: 12 }}>
+          <span className="shop-mark">{initials(w.name)}</span>
+          <div style={{ minWidth: 0 }}>
+            <h3 className="trunc" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.02em' }}>{w.name}</h3>
+            <div className="small dim">{tasks} open task{tasks === 1 ? '' : 's'}</div>
+          </div>
         </div>
         <span className={cls('badge', h.tone === 'ok' ? 'ok' : h.tone === 'no' ? 'no' : h.tone === 'warn' ? 'warn' : '')}>{h.label}</span>
       </div>
       {!p ? (
-        <div className="stack mt16" style={{ gap: 10 }}><Skeleton h={28} w="50%" /><Skeleton h={8} /><Skeleton h={14} w="70%" /></div>
+        <div className="stack mt16" style={{ gap: 10 }}><Skeleton h={30} w="55%" /><Skeleton h={40} /><Skeleton h={10} /></div>
       ) : p.error ? (
-        <p className="small dim mt16">{p.error}</p>
+        <div className="alert err mt16"><AlertTriangle className="icon" /><span>{p.error.includes('permission') ? 'TikTok access for this ad account has expired. Reconnect it in Shop settings.' : p.error}</span></div>
       ) : (
         <>
           <div className="row between mt16" style={{ alignItems: 'flex-end' }}>
             <div>
-              <div className="small dim">GMV Max revenue, last 7 days</div>
-              <div className="stat-value" style={{ fontSize: 24, marginTop: 4 }}>{money(p.last7.revenue)}</div>
-              <div className="small" style={{ marginTop: 2 }}>
-                {c7 !== null && <span className={c7 >= 0 ? 'up' : 'down'} style={{ fontWeight: 600 }}>{c7 >= 0 ? '+' : ''}{c7.toFixed(0)}% </span>}
-                <span className="dim">vs prior 7 days</span>
-              </div>
+              <div className="small dim">GMV Max revenue · 7 days</div>
+              <div className="stat-value" style={{ fontSize: 28, marginTop: 4 }}>{money(p.last7.revenue)}</div>
             </div>
-            <Spark values={p.spark} w={110} h={40} />
+            <div style={{ textAlign: 'right' }}><Delta v={c7} /><div className="small dim" style={{ marginTop: 4 }}>vs prior 7 days</div></div>
           </div>
-          <div className="mt16">
-            <div className="row between small"><span className="dim">Month to date</span><span><b>{money(p.mtd.revenue)}</b>{goal ? <span className="dim"> of {money(goal)}</span> : <span className="dim"> · no goal set</span>}</span></div>
-            {goal ? <div className="bar mt8"><i style={{ width: pctOfGoal + '%' }} /><b style={{ left: expectedPct + '%' }} title="Where you should be today" /></div> : null}
+          <div style={{ margin: '8px -22px 0' }}><Area values={p.spark} height={54} /></div>
+          <div style={{ marginTop: 6 }}>
+            <div className="row between small" style={{ marginBottom: 8 }}><span className="dim">Month to date</span><span><b>{money(p.mtd.revenue)}</b>{goal ? <span className="dim"> of {money(goal)}</span> : <span className="dim"> · no goal set</span>}</span></div>
+            {goal ? <div className="bar"><i style={{ width: pctOfGoal + '%' }} /><b style={{ left: expectedPct + '%' }} title="Where you should be today" /></div> : <div className="bar" />}
           </div>
-          <div className="grid g3 mt16" style={{ gap: 8 }}>
-            <div><div className="small dim">ROAS 7d</div><div style={{ fontWeight: 700 }} className={p.targets?.roas_target ? (p.last7.roas >= p.targets.roas_target ? 'up' : 'down') : ''}>{roas(p.last7.roas)}</div></div>
-            <div><div className="small dim">Spend 7d</div><div style={{ fontWeight: 700 }}>{money(p.last7.spend)}</div></div>
-            <div><div className="small dim">Open tasks</div><div style={{ fontWeight: 700 }}>{tasks}</div></div>
+          <div className="shop-stats">
+            <div><div className="small dim">ROAS 7d</div><div className={cls('v', rt ? (p.last7.roas >= rt ? 'up' : 'down') : '')}>{roas(p.last7.roas)}</div></div>
+            <div><div className="small dim">Spend 7d</div><div className="v">{money(p.last7.spend)}</div></div>
+            <div><div className="small dim">Orders 7d</div><div className="v">{p.last7.orders.toLocaleString()}</div></div>
           </div>
         </>
       )}
@@ -129,24 +131,45 @@ export default function Home() {
   const sorted = [...workspaces].sort((a, b) => order[health(pulse[a.id]).tone] - order[health(pulse[b.id]).tone]);
   const hello = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening';
 
+    const sumSeries = (key: 'spark' | 'sparkSpend') => { const arr = vals.filter((p) => p[key]?.length); if (!arr.length) return []; const n = Math.max(...arr.map((p) => p[key]!.length)); return Array.from({ length: n }, (_, i) => arr.reduce((a, p) => a + (p[key]![i] || 0), 0)); };
+  const goalSum = vals.reduce((a, p) => a + Number(p.targets?.gmv_goal || 0), 0);
+  const goalMtd = vals.filter((p) => p.targets?.gmv_goal).reduce((a, p) => a + p.mtd.revenue, 0);
+  const attention = workspaces.filter((w) => health(pulse[w.id]).tone === 'no').length;
+
   return (
     <div className="page">
-      <PageHead kicker="All shops" title={`${hello}${profile?.name ? ', ' + profile.name.split(' ')[0] : ''}`} sub="Shops that need attention are listed first.">
+      <PageHead kicker="Agency overview" title={`${hello},`} highlight={profile?.name ? profile.name.split(' ')[0] : 'team'} sub={`${workspaces.length} shops. The ones that need attention are listed first.`}>
         <button className="btn" onClick={() => { setPulse({}); setTick(tick + 1); }}><RefreshCw className="icon" />Refresh</button>
         {isAdmin && <Link href="/admin" className="btn btn-primary"><Plus className="icon" />Add shop</Link>}
       </PageHead>
 
       <div className="grid g4">
-        <div className="card stat hero-card"><div className="stat-label">GMV Max revenue, 7 days</div><div className="stat-value">{money(total7)}</div><div className="stat-foot">{totalPrev7 ? <span className={total7 >= totalPrev7 ? 'up' : 'down'} style={{ fontWeight: 600 }}>{change(total7, totalPrev7)! >= 0 ? '+' : ''}{change(total7, totalPrev7)!.toFixed(0)}%</span> : null} across {vals.length} shops</div></div>
-        <div className="card stat"><div className="stat-label">Ad spend, 7 days</div><div className="stat-value">{money(spend7)}</div><div className="stat-foot">Blended {roas(spend7 ? total7 / spend7 : 0)}</div></div>
-        <div className="card stat"><div className="stat-label">Month to date</div><div className="stat-value">{money(mtd)}</div><div className="stat-foot">GMV Max revenue</div></div>
-        <div className="card stat"><div className="stat-label">Needs attention</div><div className="stat-value down">{workspaces.filter((w) => health(pulse[w.id]).tone === 'no').length}</div><div className="stat-foot">of {workspaces.length} shops</div></div>
+        <Stat night label="GMV Max revenue · 7 days" icon={TrendingUp} value={money(total7)} delta={change(total7, totalPrev7)} foot={`across ${vals.length} shops`} spark={sumSeries('spark')} />
+        <Stat label="Ad spend · 7 days" icon={Wallet} value={money(spend7)} foot={<>Blended <b style={{ color: 'var(--text)' }}>{roas(spend7 ? total7 / spend7 : 0)}</b> ROAS</>} spark={sumSeries('sparkSpend')} sparkColor="#111114" />
+        <div className="card stat">
+          <div className="stat-label"><span>Month to date</span><span className="chip-icon sm"><CalendarRange className="icon" /></span></div>
+          <div className="stat-value">{money(mtd)}</div>
+          <div className="stat-foot">{goalSum ? <>{Math.round((goalMtd / goalSum) * 100)}% of {money(goalSum)} in goals</> : 'No monthly goals set yet'}</div>
+          {goalSum > 0 && <div className="bar" style={{ marginTop: 'auto' }}><i style={{ width: Math.min(100, (goalMtd / goalSum) * 100) + '%' }} /></div>}
+        </div>
+        <div className="card stat">
+          <div className="stat-label"><span>Shop health</span><span className="chip-icon sm"><AlertTriangle className="icon" /></span></div>
+          <div className="stat-value">{attention ? <span className="down">{attention}</span> : <span className="up">All clear</span>}</div>
+          <div className="stat-foot">{attention ? `of ${workspaces.length} shops need attention` : `${workspaces.length} shops checked`}</div>
+          <div className="row wrap" style={{ marginTop: 'auto', gap: 6 }}>
+            {workspaces.map((w) => { const h = health(pulse[w.id]); return <span key={w.id} className="badge plain" title={h.label} style={{ gap: 6 }}><span className={cls('dot', h.tone)} />{w.name.split(' ')[0]}</span>; })}
+          </div>
+        </div>
       </div>
 
+      <div className="row between" style={{ margin: '30px 0 14px' }}>
+        <h2 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.03em' }}>Your shops</h2>
+        <span className="small dim">Pacing marker shows where each shop should be today</span>
+      </div>
       {workspaces.length === 0 ? (
-        <Card className="mt24"><Empty title="No shops yet" action={isAdmin ? <Link href="/admin" className="btn btn-primary">Add your first shop<ArrowRight className="icon" /></Link> : null}>Shops you are assigned to will show up here.</Empty></Card>
+        <Card><Empty icon={Store} title="No shops yet" action={isAdmin ? <Link href="/admin" className="btn btn-primary">Add your first shop<ArrowRight className="icon" /></Link> : null}>Shops you are assigned to will show up here.</Empty></Card>
       ) : (
-        <div className="grid g3 mt24">{sorted.map((w) => <ShopCard key={w.id} w={w} p={pulse[w.id]} tasks={tasks[w.id] || 0} />)}</div>
+        <div className="grid g3">{sorted.map((w) => <ShopCard key={w.id} w={w} p={pulse[w.id]} tasks={tasks[w.id] || 0} />)}</div>
       )}
     </div>
   );

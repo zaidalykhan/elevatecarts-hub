@@ -5,6 +5,8 @@ import { SUPABASE_URL, SUPABASE_ANON } from './lib/supabase';
 const PUBLIC = ['/login', '/auth', '/api/cron'];
 
 export async function middleware(req: NextRequest) {
+  // Local design preview only (never set on Vercel): skip the server-side auth check.
+  if (process.env.HUB_PREVIEW === '1') return NextResponse.next();
   let res = NextResponse.next({ request: req });
   const supabase = createServerClient(
     SUPABASE_URL,

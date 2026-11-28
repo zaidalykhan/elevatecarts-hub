@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Plus, Check, X } from 'lucide-react';
+import { Plus, Check, X, ShieldCheck, History, Handshake, Wallet, Package, FileQuestion } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -51,13 +51,14 @@ export default function ApprovalsPage({ params }: { params: { ws: string } }) {
         {edit && <button className="btn btn-primary" onClick={() => setForm(true)}><Plus className="icon" />Request approval</button>}
       </PageHead>
 
-      <Card title="Waiting" sub={`${pending.length} pending`}>
-        {!rows ? <div className="card-pad"><Skeleton h={100} /></div> : pending.length === 0 ? <Empty title="Nothing waiting" /> : pending.map((a) => (
-          <div key={a.id} className="brief-item" style={{ alignItems: 'flex-start' }}>
+      <Card icon={ShieldCheck} tone="warn" title="Waiting for a decision" sub={`${pending.length} pending`}>
+        {!rows ? <div className="card-pad"><Skeleton h={100} /></div> : pending.length === 0 ? <Empty icon={ShieldCheck} title="Nothing waiting">You're all caught up.</Empty> : pending.map((a) => (
+          <div key={a.id} className="list-item">
+            <span className="chip-icon">{a.kind === 'retainer' ? <Handshake className="icon" /> : a.kind === 'budget' ? <Wallet className="icon" /> : a.kind === 'sample_batch' ? <Package className="icon" /> : <FileQuestion className="icon" />}</span>
             <div className="grow">
               <div className="brief-title">{a.title}</div>
               <div className="brief-detail">{a.amount ? money(a.amount) + ' · ' : ''}Requested {fmtDate(a.created_at)}</div>
-              {a.details && <div className="small mt8" style={{ whiteSpace: 'pre-wrap', background: 'var(--bg-alt)', padding: 10, borderRadius: 10 }}>{a.details}</div>}
+              {a.details && <div className="note-box mt8">{a.details}</div>}
             </div>
             <div className="row">
               <button className="btn btn-sm" onClick={() => setDecide({ a, status: 'rejected' })}><X className="icon" />Decline</button>
@@ -67,9 +68,9 @@ export default function ApprovalsPage({ params }: { params: { ws: string } }) {
         ))}
       </Card>
 
-      <Card title="History" className="mt16">
-        {done.length === 0 ? <Empty title="No decisions yet" /> : done.map((a) => (
-          <div key={a.id} className="brief-item">
+      <Card icon={History} title="History" className="mt16">
+        {done.length === 0 ? <Empty icon={History} title="No decisions yet" /> : done.map((a) => (
+          <div key={a.id} className="list-item center">
             <div className="grow"><div className="brief-title">{a.title}</div><div className="brief-detail">{a.amount ? money(a.amount) + ' · ' : ''}{a.decided_at ? 'Decided ' + fmtDate(a.decided_at) : ''}{a.decision_note ? ' · “' + a.decision_note + '”' : ''}</div></div>
             <Badge tone={a.status === 'approved' ? 'ok' : 'no'}>{a.status === 'approved' ? 'Approved' : 'Declined'}</Badge>
           </div>

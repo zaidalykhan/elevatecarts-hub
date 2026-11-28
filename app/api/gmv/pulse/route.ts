@@ -38,6 +38,7 @@ export async function GET(req: Request) {
       prev7: sum(rows.filter((r) => r.date <= addDays(today, -7) && r.date > addDays(today, -14))),
       yesterday: sum(rows.filter((r) => r.date === addDays(today, -1))),
       spark: rows.filter((r) => r.date > addDays(today, -14)).map((r) => r.revenue),
+      sparkSpend: rows.filter((r) => r.date > addDays(today, -14)).map((r) => r.spend),
       targets: t.data || null,
     };
     cache.set(ws, { at: Date.now(), data });

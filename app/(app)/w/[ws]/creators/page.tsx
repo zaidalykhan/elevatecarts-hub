@@ -1,16 +1,18 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Upload, Search, LayoutGrid, List, Download, ExternalLink } from 'lucide-react';
+import { Plus, Upload, Search, LayoutGrid, List, Download, ExternalLink, Users, Zap, DollarSign, PieChart, UserPlus } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
-import { Card, Empty, Stat, Avatar, Badge, Drawer, Modal, Skeleton, useLocal } from '@/components/ui';
+import { Card, Empty, Stat, Avatar, Badge, Drawer, DrawerHero, Modal, Skeleton, useLocal } from '@/components/ui';
 import { FormModal, parseTable, type FieldDef } from '@/components/Form';
 import { STAGES, stageLabel, RETAINER_STATUS, SAMPLE_STATUS, label } from '@/lib/constants';
 import { money, compact, cls } from '@/lib/format';
 import { fmtDate } from '@/lib/dates';
 import { useGmv } from '@/lib/useGmv';
+
+const STAGE_COLOR: Record<string, string> = { prospect: '#a1a1aa', contacted: '#00a9e4', sample_sent: '#f59e0b', posted: '#b43bdd', active: '#22c55e', retainer: '#ff0a7f', paused: '#71717a', dropped: '#e11d48' };
 
 const FIELDS: FieldDef[] = [
   { k: 'handle', label: 'TikTok handle', required: true, placeholder: 'without @', half: true },
@@ -84,10 +86,7 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
   return (
     <div className="page">
       <PageHead kicker="Creators" title="Creator pipeline" sub="Every creator from first message to retainer, with who owns them.">
-        <div style={{ position: 'relative' }}>
-          <Search className="icon dim" style={{ position: 'absolute', left: 10, top: 11 }} />
-          <input className="input" style={{ paddingLeft: 32, width: 200 }} placeholder="Search handle, tag, owner" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
+        <div className="input-icon"><Search className="icon" /><input className="input" style={{ width: 210 }} placeholder="Search handle, tag, owner" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="seg"><button className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')} aria-label="Board"><LayoutGrid className="icon" /></button><button className={mode === 'table' ? 'on' : ''} onClick={() => setMode('table')} aria-label="Table"><List className="icon" /></button></div>
         <button className="btn" onClick={exportCsv} disabled={!rows?.length}><Download className="icon" />CSV</button>
         {edit && <button className="btn" onClick={() => setImporting(true)}><Upload className="icon" />Import</button>}
@@ -95,15 +94,15 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
       </PageHead>
 
       <div className="grid g4">
-        <Stat label="Creators" value={stats.total} foot="in this shop's pipeline" />
-        <Stat label="Selling now" value={stats.active} foot="active or on retainer" />
-        <Stat label="Creator GMV" value={money(stats.gmv)} foot="as recorded here" />
-        <Stat label="Top creator share" value={stats.topShare ? stats.topShare.toFixed(0) + '%' : '—'} tone={stats.topShare > 40 ? 'no' : undefined} foot={stats.top ? `@${stats.top.handle}${stats.topShare > 40 ? ' · concentration risk' : ''}` : ''} />
+        <Stat night icon={Users} label="Creators" value={stats.total} foot="in this shop's pipeline" />
+        <Stat icon={Zap} label="Selling now" value={stats.active} foot="active or on retainer" />
+        <Stat icon={DollarSign} label="Creator GMV" value={money(stats.gmv)} foot="as recorded here" />
+        <Stat icon={PieChart} label="Top creator share" value={stats.topShare ? stats.topShare.toFixed(0) + '%' : '—'} tone={stats.topShare > 40 ? 'no' : undefined} foot={stats.top ? `@${stats.top.handle}${stats.topShare > 40 ? ' · concentration risk' : ''}` : ''} />
       </div>
 
       <div className="mt16">
         {!rows ? <Skeleton h={320} /> : rows.length === 0 ? (
-          <Card><Empty title="No creators yet" action={edit ? <div className="row" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => setImporting(true)}>Import from a sheet or GMV Max</button><button className="btn btn-primary" onClick={() => setForm({ stage: 'prospect' })}>Add creator</button></div> : null}>Paste your Google Sheet, pull creators straight from GMV Max, or add them one by one.</Empty></Card>
+          <Card><Empty icon={UserPlus} title="No creators yet" action={edit ? <div className="row" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => setImporting(true)}>Import from a sheet or GMV Max</button><button className="btn btn-primary" onClick={() => setForm({ stage: 'prospect' })}>Add creator</button></div> : null}>Paste your Google Sheet, pull creators straight from GMV Max, or add them one by one.</Empty></Card>
         ) : mode === 'board' ? (
           <div className="board">
             {STAGES.map((s) => {
@@ -112,12 +111,12 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
                 <div key={s.v} className={cls('col', over === s.v && 'drop')}
                   onDragOver={(e) => { if (edit) { e.preventDefault(); setOver(s.v); } }} onDragLeave={() => setOver(null)}
                   onDrop={() => { if (drag) moveStage(drag, s.v); setDrag(null); setOver(null); }}>
-                  <div className="col-head"><span>{s.l}</span><span className="dim">{col.length}</span></div>
+                  <div className="col-head"><span className="row" style={{ gap: 0 }}><i className="stage-dot" style={{ background: STAGE_COLOR[s.v] }} />{s.l}</span><span className="n">{col.length}</span></div>
                   <div className="col-body">
                     {col.slice(0, 60).map((c) => (
                       <div key={c.id} className="kcard" draggable={edit} onDragStart={() => setDrag(c.id)} onClick={() => setOpen(c)}>
-                        <div className="row" style={{ gap: 8 }}><Avatar name={c.handle} size={26} /><div className="grow trunc" style={{ fontWeight: 600 }}>@{c.handle}</div></div>
-                        <div className="row between small mt8"><span className="dim">{c.followers ? compact(c.followers) + ' followers' : c.owner_name || ''}</span>{Number(c.gmv) > 0 && <b>{money(c.gmv)}</b>}</div>
+                        <div className="row" style={{ gap: 10 }}><Avatar name={c.handle} size={30} /><div className="grow" style={{ minWidth: 0 }}><div className="trunc" style={{ fontWeight: 700 }}>@{c.handle}</div><div className="small dim">{c.followers ? compact(c.followers) + ' followers' : 'followers unknown'}</div></div></div>
+                        <div className="row between mt8" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}><span className="small dim">{c.owner_name || 'No owner'}</span>{Number(c.gmv) > 0 ? <span className="metric-pill ok">{money(c.gmv)}</span> : <span className="metric-pill none">$0</span>}</div>
                       </div>
                     ))}
                     {col.length > 60 && <p className="small dim">+{col.length - 60} more (use table view)</p>}
@@ -167,17 +166,16 @@ function CreatorDrawer({ ws, c, edit, onClose, onEdit }: { ws: string; c: any; e
   const retainerCost = (rel?.retainers || []).filter((r) => r.status !== 'cancelled').reduce((a, r) => a + Number(r.fee || 0), 0);
   return (
     <Drawer onClose={onClose}>
-      <div className="modal-head" style={{ padding: 24 }}>
-        <div className="row" style={{ gap: 12 }}><Avatar name={c.handle} size={48} /><div><h3>@{c.handle}</h3><p className="small dim">{c.name} · {stageLabel(c.stage)}</p></div></div>
-        <div className="row">{edit && <button className="btn btn-sm" onClick={onEdit}>Edit</button>}<button className="btn btn-sm" onClick={onClose}>Close</button></div>
-      </div>
-      <div style={{ padding: '0 24px 24px' }} className="stack">
-        <div className="grid g3">
-          <div className="card stat" style={{ padding: 14 }}><div className="stat-label">GMV</div><div className="stat-value" style={{ fontSize: 20 }}>{money(c.gmv)}</div></div>
-          <div className="card stat" style={{ padding: 14 }}><div className="stat-label">Spent on them</div><div className="stat-value" style={{ fontSize: 20 }}>{money(sampleCost + retainerCost)}</div></div>
-          <div className="card stat" style={{ padding: 14 }}><div className="stat-label">Return</div><div className="stat-value" style={{ fontSize: 20 }}>{sampleCost + retainerCost ? (Number(c.gmv) / (sampleCost + retainerCost)).toFixed(1) + 'x' : '—'}</div></div>
+      <DrawerHero title={'@' + c.handle} sub={`${c.name ? c.name + ' · ' : ''}${stageLabel(c.stage)}`} avatar={<Avatar name={c.handle} size={52} ring />}
+        actions={<>{edit && <button className="btn btn-sm" onClick={onEdit}>Edit</button>}<button className="btn btn-sm" onClick={onClose}>Close</button></>}>
+        <div className="mini-stats">
+          <div><div className="l">GMV</div><div className="v">{money(c.gmv)}</div></div>
+          <div><div className="l">Spent on them</div><div className="v">{money(sampleCost + retainerCost)}</div></div>
+          <div><div className="l">Return</div><div className="v">{sampleCost + retainerCost ? (Number(c.gmv) / (sampleCost + retainerCost)).toFixed(1) + 'x' : '—'}</div></div>
         </div>
-        <div className="small" style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 8 }}>
+      </DrawerHero>
+      <div className="drawer-body">
+        <div className="kv">
           <span className="dim">Owner</span><span>{c.owner_name || '—'}</span>
           <span className="dim">Followers</span><span>{c.followers ? compact(c.followers) : '—'}</span>
           <span className="dim">Commission</span><span>{c.commission_rate ? c.commission_rate + '%' : '—'}</span>
@@ -186,7 +184,7 @@ function CreatorDrawer({ ws, c, edit, onClose, onEdit }: { ws: string; c: any; e
           <span className="dim">Last contact</span><span>{fmtDate(c.last_contact, true) || '—'}</span>
           <span className="dim">Tags</span><span className="chip-list">{(c.tags || []).map((t: string) => <Badge key={t}>{t}</Badge>)}</span>
         </div>
-        {c.notes && <div className="small" style={{ background: 'var(--bg-alt)', padding: 12, borderRadius: 12, whiteSpace: 'pre-wrap' }}>{c.notes}</div>}
+        {c.notes && <div className="note-box">{c.notes}</div>}
         <Card title="Retainers" action={<Link className="link small" href={`/w/${ws}/retainers`}>Open</Link>}>
           {!rel ? <div className="card-pad"><Skeleton /></div> : rel.retainers.length === 0 ? <p className="card-pad small dim">None</p> : rel.retainers.map((r) => (
             <div key={r.id} className="brief-item"><div className="grow"><div className="brief-title">{r.title}</div><div className="brief-detail">{money(r.fee)} {r.period === 'monthly' ? '/ month' : r.period === 'per_video' ? '/ video' : ''} · {r.videos_per_period} videos</div></div><Badge>{label(RETAINER_STATUS, r.status)}</Badge></div>

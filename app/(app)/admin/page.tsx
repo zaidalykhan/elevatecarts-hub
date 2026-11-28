@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Plus, UserPlus } from 'lucide-react';
+import { Plus, UserPlus, Store, ShieldCheck, Users, Mail } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -62,7 +62,7 @@ export default function AdminPage() {
         <button className="btn btn-primary" onClick={() => setAddShop(true)}><Plus className="icon" />Add shop</button>
       </PageHead>
 
-      <Card title="Shops" sub={`${workspaces.length} shops · ${advertisers.length} TikTok ad accounts connected`}>
+      <Card icon={Store} title="Shops" sub={`${workspaces.length} shops · ${advertisers.length} TikTok ad accounts connected`}>
         {workspaces.length === 0 ? <Empty title="No shops yet" /> : (
           <div className="table-wrap"><table className="t">
             <thead><tr><th>Shop</th><th>Ad account</th><th>Shop ID</th><th>Team</th><th>Clients</th><th /></tr></thead>
@@ -70,7 +70,7 @@ export default function AdminPage() {
               const ms = members.filter((m) => m.workspace_id === w.id);
               return (
                 <tr key={w.id}>
-                  <td className="cell-main">{w.name}</td>
+                  <td><div className="row" style={{ gap: 10 }}><span className="shop-mark" style={{ width: 32, height: 32, fontSize: 11, borderRadius: 10 }}>{w.name.split(' ').map((x) => x[0]).slice(0, 2).join('').toUpperCase()}</span><span className="cell-main">{w.name}</span></div></td>
                   <td>{w.advertiser_id ? <span className="mono">{w.advertiser_id}</span> : <Badge tone="warn">Not linked</Badge>}</td>
                   <td>{w.store_id ? <span className="mono">{w.store_id}</span> : <span className="dim">—</span>}</td>
                   <td>{ms.filter((m) => m.role === 'team').length}</td>
@@ -83,7 +83,7 @@ export default function AdminPage() {
         )}
       </Card>
 
-      <Card title="Team access" sub="Tick the shops each person works on. Admins see everything." className="mt16">
+      <Card icon={ShieldCheck} title="Team access" sub="Tick the shops each person works on. Admins see everything." className="mt16">
         {staff.length === 0 ? <Empty title="No team members yet" /> : (
           <div className="table-wrap"><table className="t">
             <thead><tr><th>Person</th><th>Role</th>{workspaces.map((w) => <th key={w.id} style={{ textAlign: 'center' }}>{w.name}</th>)}</tr></thead>
@@ -104,14 +104,14 @@ export default function AdminPage() {
       </Card>
 
       <div className="grid g2 mt16">
-        <Card title="Client logins" sub="Manage per shop from Shop settings">
+        <Card icon={Users} tone="info" title="Client logins" sub="Manage per shop from Shop settings">
           {clients.length === 0 ? <Empty title="No clients have signed in yet" /> : clients.map((p) => (
-            <div key={p.user_id} className="brief-item" style={{ alignItems: 'center' }}><Avatar name={p.email} /><div className="grow"><div className="brief-title">{p.email}</div><div className="brief-detail">{members.filter((m) => m.user_id === p.user_id).map((m) => workspaces.find((w) => w.id === m.workspace_id)?.name).filter(Boolean).join(', ') || 'No shop'}</div></div></div>
+            <div key={p.user_id} className="list-item center"><Avatar name={p.email} /><div className="grow"><div className="brief-title">{p.email}</div><div className="brief-detail">{members.filter((m) => m.user_id === p.user_id).map((m) => workspaces.find((w) => w.id === m.workspace_id)?.name).filter(Boolean).join(', ') || 'No shop'}</div></div></div>
           ))}
         </Card>
-        <Card title="Pending invites">
+        <Card icon={Mail} tone="warn" title="Pending invites">
           {invites.length === 0 ? <Empty title="None" /> : invites.map((i) => (
-            <div key={i.id} className="brief-item" style={{ alignItems: 'center' }}><div className="grow"><div className="brief-title">{i.email}</div><div className="brief-detail">{i.role === 'team' ? 'Team' : 'Client'}{i.workspace_id ? ' · ' + (workspaces.find((w) => w.id === i.workspace_id)?.name || '') : ''} · {fmtDate(i.created_at)}</div></div>
+            <div key={i.id} className="list-item center"><div className="grow"><div className="brief-title">{i.email}</div><div className="brief-detail">{i.role === 'team' ? 'Team' : 'Client'}{i.workspace_id ? ' · ' + (workspaces.find((w) => w.id === i.workspace_id)?.name || '') : ''} · {fmtDate(i.created_at)}</div></div>
               <button className="btn btn-sm btn-ghost" onClick={async () => { await sb().from('hub_invites').delete().eq('id', i.id); load(); }}>Cancel</button></div>
           ))}
         </Card>

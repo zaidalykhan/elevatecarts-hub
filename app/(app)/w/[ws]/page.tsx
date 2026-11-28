@@ -1,21 +1,25 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, TrendingUp, PauseCircle, Flame, Target, Package, RefreshCw, ArrowRight, NotebookPen } from 'lucide-react';
+import {
+  AlertTriangle, TrendingUp, PauseCircle, Flame, Target, Package, RefreshCw, ArrowRight, NotebookPen, DollarSign,
+  Wallet, ShoppingBag, Receipt, Gauge, ShieldCheck, History, CalendarClock, Sparkles, Link2,
+} from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { useGmv } from '@/lib/useGmv';
 import { buildBrief, effectiveRoasTarget, effectiveCpoTarget, type BriefItem } from '@/lib/brief';
 import { PageHead } from '@/components/Shell';
-import { Card, Stat, Empty, DailyChart, Skeleton, Badge, useLocal } from '@/components/ui';
+import { Card, Stat, Empty, DailyChart, Skeleton, Badge, Ring, Avatar, useLocal } from '@/components/ui';
 import { RangePicker } from '@/components/RangePicker';
 import { ActionModal, type ActionKind } from '@/components/ActionModal';
-import { money, roas, change, num } from '@/lib/format';
+import { money, roas, change, num, cls } from '@/lib/format';
 import { daysInMonth, fmtDate, RANGE_LABELS, type RangeKey } from '@/lib/dates';
 import { sb } from '@/lib/supabase';
 import type { Creative } from '@/lib/tiktok';
 import { VerdictBadge, actionLabel } from '@/components/Decisions';
 
 const ICON = { pause: PauseCircle, scale: TrendingUp, fatigue: Flame, account: AlertTriangle, pacing: Target, product: Package };
+const TONE: Record<string, string> = { high: '', medium: 'warn', info: 'info', scale: 'ok' };
 
 export default function Overview({ params }: { params: { ws: string } }) {
   const ws = params.ws;
@@ -37,10 +41,10 @@ export default function Overview({ params }: { params: { ws: string } }) {
     const s = sb();
     const in7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
     Promise.all([
-      s.from('hub_decisions').select('*').eq('workspace_id', ws).order('created_at', { ascending: false }).limit(6),
+      s.from('hub_decisions').select('*').eq('workspace_id', ws).order('created_at', { ascending: false }).limit(5),
       s.from('hub_approvals').select('*').eq('workspace_id', ws).eq('status', 'pending').order('created_at', { ascending: false }),
-      s.from('hub_deliverables').select('*, hub_retainers(title, hub_creators(handle))').eq('workspace_id', ws).eq('status', 'due').lte('due_date', in7).order('due_date').limit(6),
-      s.from('hub_tasks').select('*').eq('workspace_id', ws).neq('status', 'done').order('due_date', { ascending: true, nullsFirst: false }).limit(6),
+      s.from('hub_deliverables').select('*, hub_retainers(title, hub_creators(handle))').eq('workspace_id', ws).eq('status', 'due').lte('due_date', in7).order('due_date').limit(5),
+      s.from('hub_tasks').select('*').eq('workspace_id', ws).neq('status', 'done').order('due_date', { ascending: true, nullsFirst: false }).limit(5),
     ]).then(([d, a, dl, t]) => setSide({ decisions: d.data || [], approvals: a.data || [], due: dl.data || [], tasks: t.data || [] }));
   }, [ws, act]);
 
@@ -49,6 +53,7 @@ export default function Overview({ params }: { params: { ws: string } }) {
   const brief: BriefItem[] = useMemo(() => (r ? buildBrief(r, t, pulse ? { revenue: pulse.mtd.revenue, spend: pulse.mtd.spend, today: pulse.today } : null) : []), [r, t, pulse]);
   const roasT = r ? effectiveRoasTarget(t, r) : 0;
   const cpoT = r ? effectiveCpoTarget(t, r) : 0;
+  const series = (k: 'revenue' | 'spend' | 'orders') => (r?.daily || []).map((d) => d[k]);
 
   if (!shop) return <div className="page"><Empty title="Shop not found">You may not have access to this shop.</Empty></div>;
 
@@ -56,48 +61,52 @@ export default function Overview({ params }: { params: { ws: string } }) {
   const day = pulse ? Number(pulse.today.slice(8, 10)) : 0;
   const dim = pulse ? daysInMonth(pulse.today) : 30;
   const projected = pulse && day ? (pulse.mtd.revenue / day) * dim : 0;
+  const high = brief.filter((b) => b.severity === 'high').length;
 
   return (
     <div className="page">
-      <PageHead kicker="Overview" title={shop.name} sub={r ? `${RANGE_LABELS[range]} · ${fmtDate(r.start)} to ${fmtDate(r.end)} · ${r.tz}` : 'GMV Max performance, today’s priorities and what changed.'}>
+      <PageHead kicker={r ? `${RANGE_LABELS[range]} · ${fmtDate(r.start)} to ${fmtDate(r.end)}` : 'Shop overview'} title={shop.name}
+        sub={r ? (high ? <>There {high === 1 ? 'is' : 'are'} <b className="down">{high} urgent item{high === 1 ? '' : 's'}</b> in today&apos;s brief.</> : 'Nothing urgent today. Spend is in line with targets.') : 'GMV Max performance, today’s priorities and what changed.'}>
         <RangePicker value={range} onChange={setRange} />
-        <button className="btn btn-icon" onClick={refresh} aria-label="Refresh" title="Refresh"><RefreshCw className="icon" /></button>
-        {edit && <button className="btn" onClick={() => setAct({ kind: 'note' })}><NotebookPen className="icon" />Log a change</button>}
+        <button className="btn btn-icon" onClick={refresh} aria-label="Refresh" title="Refresh from TikTok"><RefreshCw className="icon" /></button>
+        {edit && <button className="btn btn-dark" onClick={() => setAct({ kind: 'note' })}><NotebookPen className="icon" />Log a change</button>}
       </PageHead>
 
       {!shop.advertiser_id && (
-        <Card pad><Empty title="TikTok isn't linked to this shop yet" action={isStaff ? <Link href={`/w/${ws}/settings`} className="btn btn-primary">Open shop settings</Link> : null}>Creators, retainers, samples and tasks still work. GMV Max numbers appear once the ad account is linked.</Empty></Card>
+        <Card><Empty icon={Link2} title="TikTok isn't linked to this shop yet" action={isStaff ? <Link href={`/w/${ws}/settings`} className="btn btn-primary">Open shop settings<ArrowRight className="icon" /></Link> : null}>Creators, retainers, samples and tasks already work. GMV Max numbers appear once the ad account is linked.</Empty></Card>
       )}
-      {error && <div className="alert err" style={{ marginBottom: 16 }}>{error}</div>}
+      {error && <div className="alert err" style={{ marginBottom: 16 }}><AlertTriangle className="icon" /><span>{error.includes('permission') ? 'TikTok access for this ad account has expired. An admin can reconnect it in Shop settings.' : error}</span></div>}
 
       {shop.advertiser_id && (
         <>
           <div className="grid g5">
-            {loading && !r ? Array.from({ length: 5 }).map((_, i) => <div key={i} className="card stat"><Skeleton h={12} w="50%" /><div style={{ height: 12 }} /><Skeleton h={28} w="70%" /></div>) : r && (
+            {loading && !r ? Array.from({ length: 5 }).map((_, i) => <div key={i} className="card stat"><Skeleton h={12} w="50%" /><div style={{ height: 14 }} /><Skeleton h={30} w="70%" /><div style={{ height: 30 }} /></div>) : r && (
               <>
-                <Stat label="Revenue" value={money(r.totals.revenue)} delta={change(r.totals.revenue, r.prevTotals.revenue)} foot="vs prior period" />
-                <Stat label="Ad spend" value={money(r.totals.spend)} delta={change(r.totals.spend, r.prevTotals.spend)} deltaGoodWhenUp={false} foot="vs prior period" />
-                <Stat label="ROAS" value={roas(r.totals.roas)} tone={r.totals.roas >= roasT ? 'ok' : 'no'} foot={<span>Target {roasT.toFixed(2)}x{t?.roas_target ? '' : ' (campaign)'}</span>} />
-                <Stat label="Orders" value={num(r.totals.orders)} delta={change(r.totals.orders, r.prevTotals.orders)} foot="vs prior period" />
-                <Stat label="Cost per order" value={money(r.totals.cpo, { cents: true })} tone={t?.cpo_target ? (r.totals.cpo <= cpoT ? 'ok' : 'no') : undefined} foot={t?.cpo_target ? `Target ${money(cpoT, { cents: true })}` : 'No target set'} />
+                <Stat night label="Revenue" icon={DollarSign} value={money(r.totals.revenue)} delta={change(r.totals.revenue, r.prevTotals.revenue)} foot="vs prior period" spark={series('revenue')} />
+                <Stat label="Ad spend" icon={Wallet} value={money(r.totals.spend)} delta={change(r.totals.spend, r.prevTotals.spend)} deltaGoodWhenUp={false} foot="vs prior" spark={series('spend')} sparkColor="#111114" />
+                <Stat label="ROAS" icon={Gauge} value={roas(r.totals.roas)} tone={r.totals.roas >= roasT ? 'ok' : 'no'} foot={<>Target <b style={{ color: 'var(--text)' }}>{roasT.toFixed(2)}x</b>{t?.roas_target ? '' : ' (campaign)'}</>} spark={(r.daily || []).map((d) => (d.spend ? d.revenue / d.spend : 0))} sparkColor={r.totals.roas >= roasT ? '#16a34a' : '#e11d48'} />
+                <Stat label="Orders" icon={ShoppingBag} value={num(r.totals.orders)} delta={change(r.totals.orders, r.prevTotals.orders)} foot="vs prior" spark={series('orders')} sparkColor="#b43bdd" />
+                <Stat label="Cost per order" icon={Receipt} value={money(r.totals.cpo, { cents: true })} tone={t?.cpo_target ? (r.totals.cpo <= cpoT ? 'ok' : 'no') : undefined} foot={t?.cpo_target ? <>Target <b style={{ color: 'var(--text)' }}>{money(cpoT, { cents: true })}</b></> : 'No target set'} spark={(r.daily || []).map((d) => (d.orders ? d.spend / d.orders : 0))} sparkColor="#00a9e4" />
               </>
             )}
           </div>
 
           <div className="grid split mt16">
             <div className="stack">
-              <Card title="Today's brief" sub="What to act on first, ranked by money at stake" action={<Link href={`/w/${ws}/gmv`} className="link small">Open GMV Max</Link>}>
-                {loading && !r ? <div className="card-pad stack"><Skeleton /><Skeleton /><Skeleton /></div> :
-                  brief.length === 0 ? <Empty title="Nothing urgent">Spend is in line with targets. Check back tomorrow.</Empty> :
-                  brief.slice(0, 8).map((b, i) => {
+              <Card icon={Sparkles} title="Today's brief" sub="What to act on first, ranked by money at stake" action={<Link href={`/w/${ws}/gmv`} className="link">Open GMV Max<ArrowRight className="icon" /></Link>}>
+                {loading && !r ? <div className="card-pad stack"><Skeleton h={44} /><Skeleton h={44} /><Skeleton h={44} /></div> :
+                  brief.length === 0 ? <Empty icon={ShieldCheck} title="Nothing urgent">Spend is in line with targets. Check back tomorrow.</Empty> :
+                  brief.slice(0, 7).map((b, i) => {
                     const I = ICON[b.kind];
+                    const tone = b.kind === 'scale' ? 'ok' : TONE[b.severity];
                     return (
-                      <div className="brief-item" key={i}>
-                        <div className={`brief-icon ${b.kind === 'scale' ? 'scale' : b.severity}`}><I className="icon" /></div>
-                        <div className="grow">
-                          <div className="brief-title">{b.title}</div>
-                          <div className="brief-detail">{b.detail}{b.creative?.product ? ` · ${b.creative.product.slice(0, 40)}` : ''}</div>
+                      <div className="list-item" key={i} style={{ alignItems: 'center' }}>
+                        <span className={cls('chip-icon', tone)}><I className="icon" /></span>
+                        <div className="grow" style={{ minWidth: 0 }}>
+                          <div className="li-title trunc">{b.title}</div>
+                          <div className="li-detail trunc">{b.detail}{b.creative?.product ? ` · ${b.creative.product}` : ''}</div>
                         </div>
+                        {b.severity === 'high' && !b.creative && <Badge tone="no">Urgent</Badge>}
                         {edit && b.creative && b.kind === 'pause' && <button className="btn btn-sm btn-danger" onClick={() => setAct({ kind: 'remove_creative', c: b.creative })}>Exclude</button>}
                         {edit && b.creative && b.kind === 'scale' && <button className="btn btn-sm btn-ok" onClick={() => setAct({ kind: 'creative_boost', c: b.creative })}>Boost</button>}
                         {b.kind === 'pause' && !b.creative && <Link className="btn btn-sm" href={`/w/${ws}/gmv?view=pause`}>Review</Link>}
@@ -105,62 +114,79 @@ export default function Overview({ params }: { params: { ws: string } }) {
                     );
                   })}
               </Card>
-              <Card title="Daily revenue and spend" sub={r ? `${r.daily.length} days` : ''} pad>
-                {r ? <DailyChart days={r.daily} /> : <Skeleton h={200} />}
+              <Card icon={TrendingUp} title="Revenue and ad spend" sub={r ? `${r.daily.length} days · account time zone ${r.tz.replace('_', ' ')}` : ''} pad>
+                {r ? <DailyChart days={r.daily} /> : <Skeleton h={230} />}
               </Card>
             </div>
 
             <div className="stack">
-              <Card title="Month pacing" sub={pulse ? `Day ${day} of ${dim}` : ''} pad>
-                {!pulse ? <Skeleton h={60} /> : (
+              <Card night icon={Target} title="Month pacing" sub={pulse ? `Day ${day} of ${dim}` : 'Loading'} pad>
+                {!pulse ? <Skeleton h={90} /> : (
                   <>
-                    <div className="row between"><span className="dim small">GMV Max revenue</span><b>{money(pulse.mtd.revenue)}</b></div>
+                    <div className="row" style={{ gap: 16 }}>
+                      <div style={{ position: 'relative' }}>
+                        <Ring value={goal ? pulse.mtd.revenue / goal : 0} size={78} stroke={7} track="rgba(255,255,255,.1)" />
+                        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 17 }}>{goal ? Math.round((pulse.mtd.revenue / goal) * 100) + '%' : '—'}</div>
+                      </div>
+                      <div className="grow">
+                        <div className="small dim">GMV Max revenue this month</div>
+                        <div className="stat-value" style={{ fontSize: 28, marginTop: 4 }}>{money(pulse.mtd.revenue)}</div>
+                        <div className="small dim">{goal ? <>of {money(goal)} goal</> : edit ? <Link className="link" href={`/w/${ws}/settings`}>Set a monthly goal</Link> : 'No goal set'}</div>
+                      </div>
+                    </div>
                     {goal ? (
                       <>
-                        <div className="bar mt8"><i style={{ width: Math.min(100, (pulse.mtd.revenue / goal) * 100) + '%' }} /><b style={{ left: (day / dim) * 100 + '%' }} /></div>
-                        <div className="row between small mt8"><span className="dim">Goal {money(goal)}</span><span className={projected >= goal ? 'up' : 'down'} style={{ fontWeight: 600 }}>On track for {money(projected)}</span></div>
+                        <div className="bar mt16"><i style={{ width: Math.min(100, (pulse.mtd.revenue / goal) * 100) + '%' }} /><b style={{ left: (day / dim) * 100 + '%' }} /></div>
+                        <div className="row between small" style={{ marginTop: 10 }}><span className="dim">Projected month</span><b className={projected >= goal ? 'up' : 'down'}>{money(projected)}</b></div>
                       </>
-                    ) : <p className="small dim mt8">No monthly goal yet. {edit && <Link className="link" href={`/w/${ws}/settings`}>Set targets</Link>}</p>}
+                    ) : null}
                     <div className="divider" style={{ margin: '14px 0' }} />
-                    <div className="row between small"><span className="dim">Spend MTD</span><span><b>{money(pulse.mtd.spend)}</b>{pulse.targets?.ad_budget ? <span className="dim"> of {money(pulse.targets.ad_budget)}</span> : null}</span></div>
-                    <div className="row between small mt8"><span className="dim">ROAS MTD</span><b>{roas(pulse.mtd.roas)}</b></div>
+                    <div className="row between small"><span className="dim">Spend this month</span><span><b>{money(pulse.mtd.spend)}</b>{pulse.targets?.ad_budget ? <span className="dim"> of {money(pulse.targets.ad_budget)}</span> : null}</span></div>
+                    <div className="row between small" style={{ marginTop: 8 }}><span className="dim">ROAS this month</span><b>{roas(pulse.mtd.roas)}</b></div>
                   </>
                 )}
               </Card>
 
               {side.approvals.length > 0 && (
-                <Card title="Waiting for approval" action={<Link href={`/w/${ws}/approvals`} className="link small">View</Link>}>
-                  {side.approvals.slice(0, 4).map((a) => (
-                    <div className="brief-item" key={a.id}><div className="grow"><div className="brief-title">{a.title}</div><div className="brief-detail">{a.amount ? money(a.amount) + ' · ' : ''}{fmtDate(a.created_at)}</div></div><Badge tone="warn">Pending</Badge></div>
+                <Card icon={ShieldCheck} tone="warn" title="Waiting for approval" action={<Link href={`/w/${ws}/approvals`} className="link">Review<ArrowRight className="icon" /></Link>}>
+                  {side.approvals.slice(0, 3).map((a) => (
+                    <div className="list-item" key={a.id}><div className="grow"><div className="li-title">{a.title}</div><div className="li-meta">{a.amount ? money(a.amount) + ' · ' : ''}requested {fmtDate(a.created_at)}</div></div><Badge tone="warn">Pending</Badge></div>
                   ))}
                 </Card>
               )}
 
-              <Card title="Recent decisions" sub="Every change, and whether it worked" action={<Link href={`/w/${ws}/decisions`} className="link small">All</Link>}>
-                {side.decisions.length === 0 ? <Empty title="No changes logged yet">Exclusions, boosts and notes show up here with their results.</Empty> :
+              <Card icon={History} title="Recent decisions" sub="Every change, and whether it worked" action={<Link href={`/w/${ws}/decisions`} className="link">All<ArrowRight className="icon" /></Link>}>
+                {side.decisions.length === 0 ? <Empty icon={History} title="No changes logged yet">Exclusions, boosts and notes show up here with their results.</Empty> :
                   side.decisions.map((d) => (
-                    <div className="brief-item" key={d.id}>
+                    <div className="list-item center" key={d.id}>
                       <div className="grow" style={{ minWidth: 0 }}>
-                        <div className="brief-title trunc">{actionLabel(d.action)}{d.entity_name ? ': ' + d.entity_name : ''}</div>
-                        <div className="brief-detail">{fmtDate(d.created_at)} · {d.created_by_name || 'Team'}</div>
+                        <div className="li-title trunc">{actionLabel(d.action)}{d.entity_name ? ': ' + d.entity_name : ''}</div>
+                        <div className="li-meta">{fmtDate(d.created_at)} · {d.created_by_name || 'Team'}</div>
                       </div>
                       <VerdictBadge d={d} />
                     </div>
                   ))}
               </Card>
 
-              <Card title="Due this week" action={<Link href={`/w/${ws}/retainers`} className="link small">Retainers</Link>}>
-                {side.due.length === 0 && side.tasks.length === 0 ? <Empty title="Nothing due" /> : (
+              <Card icon={CalendarClock} tone="info" title="Due this week" action={<Link href={`/w/${ws}/tasks`} className="link">Tasks<ArrowRight className="icon" /></Link>}>
+                {side.due.length === 0 && side.tasks.length === 0 ? <Empty icon={CalendarClock} title="Nothing due" /> : (
                   <>
                     {side.due.map((d) => (
-                      <div className="brief-item" key={d.id}><div className="grow"><div className="brief-title">Video from @{d.hub_retainers?.hub_creators?.handle || 'creator'}</div><div className="brief-detail">{d.hub_retainers?.title} · due {fmtDate(d.due_date)}</div></div></div>
+                      <div className="list-item center" key={d.id}>
+                        <Avatar name={d.hub_retainers?.hub_creators?.handle} size={30} />
+                        <div className="grow" style={{ minWidth: 0 }}><div className="li-title trunc">Video from @{d.hub_retainers?.hub_creators?.handle || 'creator'}</div><div className="li-meta trunc">{d.hub_retainers?.title}</div></div>
+                        <Badge tone={d.due_date < (pulse?.today || '') ? 'no' : undefined}>{fmtDate(d.due_date)}</Badge>
+                      </div>
                     ))}
                     {side.tasks.map((x) => (
-                      <div className="brief-item" key={x.id}><div className="grow"><div className="brief-title">{x.title}</div><div className="brief-detail">{x.assignee_name || 'Unassigned'}{x.due_date ? ' · due ' + fmtDate(x.due_date) : ''}</div></div></div>
+                      <div className="list-item center" key={x.id}>
+                        <span className="chip-icon sm dim"><NotebookPen className="icon" /></span>
+                        <div className="grow" style={{ minWidth: 0 }}><div className="li-title trunc">{x.title}</div><div className="li-meta">{x.assignee_name || 'Unassigned'}</div></div>
+                        {x.due_date && <Badge plain>{fmtDate(x.due_date)}</Badge>}
+                      </div>
                     ))}
                   </>
                 )}
-                <div className="card-pad" style={{ paddingTop: 8 }}><Link href={`/w/${ws}/tasks`} className="link small">Open tasks<ArrowRight className="icon" style={{ display: 'inline', verticalAlign: '-3px' }} /></Link></div>
               </Card>
             </div>
           </div>

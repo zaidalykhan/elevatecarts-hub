@@ -9,7 +9,7 @@ import {
 import { useSession } from '@/lib/session';
 import { sb } from '@/lib/supabase';
 import { Avatar } from './ui';
-import { cls } from '@/lib/format';
+import { cls, initials } from '@/lib/format';
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { ready, profile, workspaces, isAdmin, isStaff } = useSession();
@@ -38,7 +38,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!ready) {
-    return <div className="auth-wrap"><img src="/logo.png" alt="" style={{ height: 40, position: 'relative', opacity: 0.8 }} /></div>;
+    return <div className="auth-wrap"><img src="/logo.png" alt="" className="loader-logo" /></div>;
   }
 
   const shopNav = wsId ? [
@@ -60,6 +60,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     ...(isAdmin ? [{ href: '/admin', label: 'Admin', icon: Crown }] : []),
   ] : [];
 
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/New_York' }) + ' · US Eastern';
   const isActive = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(href + '/'));
   const roleLabel = profile?.agency_role === 'admin' ? 'Admin' : profile?.agency_role === 'team' ? 'Team' : 'Client';
 
@@ -79,9 +80,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {workspaces.length > 0 && (
           <div className="ws-switch" ref={menuRef}>
             <button className="ws-btn" onClick={() => setWsMenu(!wsMenu)} aria-haspopup="listbox" aria-expanded={wsMenu}>
-              <span className={cls('dot', ws ? 'ok' : 'dim')} />
-              <span className="grow trunc" style={{ textAlign: 'left', fontWeight: 600 }}>{ws?.name || 'Choose a shop'}</span>
-              <ChevronsUpDown className="icon dim" />
+              <span className="ws-mark">{ws ? initials(ws.name) : <Building2 className="icon" />}</span>
+              <span className="grow" style={{ textAlign: 'left', minWidth: 0 }}>
+                <span className="trunc" style={{ display: 'block', fontWeight: 700, fontFamily: 'var(--font-head)' }}>{ws?.name || 'Choose a shop'}</span>
+                <small>{ws ? (ws.advertiser_id ? 'TikTok connected' : 'TikTok not linked') : `${workspaces.length} shops`}</small>
+              </span>
+              <ChevronsUpDown className="icon" style={{ color: '#71717a' }} />
             </button>
             {wsMenu && (
               <div className="menu" style={{ top: 46, left: 0, right: 0 }} role="listbox">
@@ -110,12 +114,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         ))}
 
         <div className="side-foot" style={{ position: 'relative' }}>
-          <Avatar name={profile?.name || profile?.email} />
-          <div className="grow">
-            <div className="trunc" style={{ fontWeight: 600 }}>{profile?.name || profile?.email}</div>
+          <Avatar name={profile?.name || profile?.email} ring />
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div className="trunc" style={{ fontWeight: 600, color: '#fff' }}>{profile?.name || profile?.email}</div>
             <div className="small dim">{roleLabel}</div>
           </div>
-          <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setUserMenu(!userMenu)} aria-label="Account menu"><ChevronsUpDown className="icon" /></button>
+          <button className="btn btn-ghost btn-icon btn-sm" style={{ color: '#a1a1aa' }} onClick={() => setUserMenu(!userMenu)} aria-label="Account menu"><ChevronsUpDown className="icon" /></button>
           {userMenu && (
             <div className="menu" style={{ bottom: 56, left: 12, right: 12 }}>
               <Link href="/account"><KeyRound className="icon" />Account & password</Link>
@@ -131,21 +135,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="crumbs">
             {ws ? <><span className="trunc">{ws.name}</span><span>/</span><b>{shopNav.find((n) => isActive(n.href, n.exact))?.label || ''}</b></> : <b>{agencyNav.find((n) => isActive(n.href, n.exact))?.label || 'ElevateCarts Hub'}</b>}
           </div>
-          <div className="top-actions" id="top-actions" />
+          <div className="top-actions">
+            <span className="live-pill" title="Dates follow US Eastern time">{today}</span>
+          </div>
         </header>
-        {children}
+        <div className="page-wrap">{children}</div>
       </div>
       {open && <div className="overlay" style={{ zIndex: 55, background: 'rgba(17,17,20,.2)' }} onClick={() => setOpen(false)} />}
     </div>
   );
 }
 
-export function PageHead({ kicker, title, sub, children }: { kicker?: string; title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
+export function PageHead({ kicker, title, highlight, sub, children }: { kicker?: string; title: React.ReactNode; highlight?: string; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="page-head">
-      <div>
+      <div style={{ minWidth: 0 }}>
         {kicker && <div className="kicker">{kicker}</div>}
-        <h1 className="page-title">{title}</h1>
+        <h1 className="page-title">{title}{highlight && <> <span className="grad-text">{highlight}</span></>}</h1>
         {sub && <p className="page-sub">{sub}</p>}
       </div>
       {children && <div className="row wrap">{children}</div>}

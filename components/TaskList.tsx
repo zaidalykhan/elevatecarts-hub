@@ -35,15 +35,15 @@ export function TaskList({ tasks, edit, onChange, showShop, shopNames }: { tasks
     setForm(null); onChange();
   }
 
-  if (!tasks.length) return <Empty title="No tasks here" />;
+  if (!tasks.length) return <Empty icon={CheckCircle2} title="No tasks here">Add one, or check back when the team has work queued.</Empty>;
   return (
     <>
       {tasks.map((x) => {
         const overdue = x.status !== 'done' && x.due_date && x.due_date < t;
         return (
-          <div key={x.id} className="brief-item" style={{ alignItems: 'center' }}>
+          <div key={x.id} className="list-item center">
             <button disabled={!edit} onClick={() => toggle(x)} aria-label={x.status === 'done' ? 'Mark not done' : 'Mark done'} style={{ color: x.status === 'done' ? 'var(--ok)' : 'var(--text-dim)' }}>
-              {x.status === 'done' ? <CheckCircle2 className="icon" style={{ width: 20, height: 20 }} /> : x.status === 'doing' ? <Clock className="icon" style={{ width: 20, height: 20, color: 'var(--warn)' }} /> : <Circle className="icon" style={{ width: 20, height: 20 }} />}
+              {x.status === 'done' ? <CheckCircle2 className="icon" style={{ width: 22, height: 22, color: 'var(--accent)' }} /> : x.status === 'doing' ? <Clock className="icon" style={{ width: 20, height: 20, color: 'var(--warn)' }} /> : <Circle className="icon" style={{ width: 22, height: 22 }} />}
             </button>
             <div className="grow" style={{ minWidth: 0, cursor: edit ? 'pointer' : 'default' }} onClick={() => edit && setForm(x)}>
               <div className="brief-title trunc" style={{ textDecoration: x.status === 'done' ? 'line-through' : undefined, color: x.status === 'done' ? 'var(--text-dim)' : undefined }}>{x.title}</div>

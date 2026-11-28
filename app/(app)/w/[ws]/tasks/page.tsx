@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Plus, Check, BookOpen } from 'lucide-react';
+import { Plus, Check, BookOpen, ListChecks, ClipboardList } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
-import { Card, Empty, Skeleton, Badge } from '@/components/ui';
+import { Card, Empty, Skeleton, Badge, Ring } from '@/components/ui';
 import { FormModal, type FieldDef } from '@/components/Form';
 import { TaskList, TASK_FIELDS } from '@/components/TaskList';
 import { addDays, fmtDate, opsToday } from '@/lib/dates';
@@ -93,25 +93,25 @@ export default function TasksPage({ params }: { params: { ws: string } }) {
       </PageHead>
 
       <div className="grid split">
-        <Card title="Tasks" action={<div className="seg">{([['open', 'Open'], ['mine', 'Mine'], ['done', 'Done']] as const).map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}</div>}>
+        <Card icon={ClipboardList} title="Tasks" action={<div className="seg">{([['open', 'Open'], ['mine', 'Mine'], ['done', 'Done']] as const).map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}</div>}>
           {!tasks ? <div className="card-pad"><Skeleton h={160} /></div> : <TaskList tasks={list} edit={edit} onChange={load} />}
         </Card>
 
         <div className="stack">
-          {daily.length === 0 && <Card pad><Empty title="No checklists yet">Turn your daily routine into a checklist so nothing gets skipped.</Empty></Card>}
+          {daily.length === 0 && <Card><Empty icon={ListChecks} title="No checklists yet">Turn your daily routine into a checklist so nothing gets skipped.</Empty></Card>}
           {daily.map((s) => {
             const date = s.cadence === 'weekly' ? monday(t) : t;
             const done = runs[s.id + ':' + date]?.done || {};
             const items: string[] = Array.isArray(s.items) ? s.items : [];
             const n = Object.keys(done).length;
             return (
-              <Card key={s.id} title={s.title} sub={`${s.cadence === 'weekly' ? 'Week of ' + fmtDate(date) : 'Today'}${s.role_name ? ' · ' + s.role_name : ''}${s.workspace_id ? '' : ' · all shops'}`}
-                action={<div className="row"><Badge tone={n === items.length && items.length ? 'ok' : undefined}>{n}/{items.length}</Badge>{(isAdmin || (edit && s.workspace_id)) && <button className="btn btn-ghost btn-sm" onClick={() => setSopForm({ ...s, items_text: items.join('\n'), scope: s.workspace_id ? 'shop' : 'all' })}>Edit</button>}</div>}>
+              <Card key={s.id} icon={ListChecks} title={s.title} sub={`${s.cadence === 'weekly' ? 'Week of ' + fmtDate(date) : 'Today'}${s.role_name ? ' · ' + s.role_name : ''}${s.workspace_id ? '' : ' · all shops'}`}
+                action={<div className="row"><Ring value={items.length ? n / items.length : 0} size={38} stroke={4} label={`${n}/${items.length}`} />{(isAdmin || (edit && s.workspace_id)) && <button className="btn btn-ghost btn-sm" onClick={() => setSopForm({ ...s, items_text: items.join('\n'), scope: s.workspace_id ? 'shop' : 'all' })}>Edit</button>}</div>}>
                 {items.map((it, i) => (
-                  <button key={i} className="brief-item" style={{ width: '100%', textAlign: 'left', padding: '10px 20px', alignItems: 'center' }} onClick={() => tick(s, i)} disabled={!edit}>
-                    <span className={cls('brief-icon')} style={{ width: 22, height: 22, borderRadius: 6, border: '1.5px solid ' + (done[i] ? 'var(--ok)' : 'var(--border-strong)'), background: done[i] ? 'var(--ok)' : 'transparent', color: '#fff' }}>{done[i] && <Check className="icon" style={{ width: 14 }} />}</span>
-                    <span className="grow" style={{ color: done[i] ? 'var(--text-dim)' : undefined }}>{it}</span>
-                    {done[i] && <span className="small dim">{done[i]}</span>}
+                  <button key={i} className="check-row" onClick={() => tick(s, i)} disabled={!edit}>
+                    <span className={cls('check-box', done[i] && 'on')}>{done[i] && <Check className="icon" style={{ width: 14, height: 14 }} />}</span>
+                    <span className="grow" style={{ color: done[i] ? 'var(--text-dim)' : undefined, textDecoration: done[i] ? 'line-through' : undefined }}>{it}</span>
+                    {done[i] && <span className="badge plain">{done[i]}</span>}
                   </button>
                 ))}
               </Card>

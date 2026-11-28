@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Check, Send, ExternalLink } from 'lucide-react';
+import { Plus, Check, Send, ExternalLink, Handshake, CalendarClock, AlertTriangle, TrendingUp, Clapperboard, Wallet } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
-import { Card, Empty, Stat, Avatar, Badge, Drawer, Skeleton, Modal } from '@/components/ui';
+import { Card, Empty, Stat, Avatar, Badge, Drawer, DrawerHero, Skeleton, Modal } from '@/components/ui';
 import { FormModal, type FieldDef } from '@/components/Form';
 import { RETAINER_STATUS, label } from '@/lib/constants';
 import { money, num } from '@/lib/format';
@@ -120,28 +120,30 @@ export default function RetainersPage({ params }: { params: { ws: string } }) {
       </PageHead>
 
       <div className="grid g4">
-        <Stat label="Active retainers" value={active.length} foot={`${money(monthly)} per month`} />
-        <Stat label="Videos due in 7 days" value={dueWeek} foot="across all creators" />
-        <Stat label="Late videos" value={lateCount} tone={lateCount ? 'no' : undefined} foot="past due, not posted" />
-        <Stat label="Retainer return" value={totalPaid ? (totalGmv / totalPaid).toFixed(1) + 'x' : '—'} foot={`${money(totalGmv)} GMV on ${money(totalPaid)} paid`} />
+        <Stat night icon={Handshake} label="Active retainers" value={active.length} foot={`${money(monthly)} per month`} />
+        <Stat icon={CalendarClock} label="Videos due in 7 days" value={dueWeek} foot="across all creators" />
+        <Stat icon={AlertTriangle} label="Late videos" value={lateCount} tone={lateCount ? 'no' : undefined} foot="past due, not posted" />
+        <Stat icon={TrendingUp} label="Retainer return" value={totalPaid ? (totalGmv / totalPaid).toFixed(1) + 'x' : '—'} foot={`${money(totalGmv)} GMV on ${money(totalPaid)} paid`} />
       </div>
 
       <Card className="mt16">
-        {!rows ? <div className="card-pad"><Skeleton h={160} /></div> : list.length === 0 ? <Empty title="No retainers yet" action={edit ? <button className="btn btn-primary" onClick={() => setForm({ period: 'monthly', start_date: t, videos_per_period: 4 })}>Create the first one</button> : null}>Set the fee and number of videos once. The app builds the due dates and payment schedule.</Empty> : (
+        {!rows ? <div className="card-pad"><Skeleton h={160} /></div> : list.length === 0 ? <Empty icon={Handshake} title="No retainers yet" action={edit ? <button className="btn btn-primary" onClick={() => setForm({ period: 'monthly', start_date: t, videos_per_period: 4 })}>Create the first one</button> : null}>Set the fee and number of videos once. The app builds the due dates and payment schedule.</Empty> : (
           <div className="table-wrap"><table className="t">
-            <thead><tr><th>Creator</th><th>Status</th><th>Videos</th><th>Next due</th><th className="num">Fee</th><th className="num">Paid</th><th className="num">Owed now</th><th className="num">Cost / video</th><th className="num">GMV</th><th className="num">Return</th></tr></thead>
+            <thead><tr><th>Creator</th><th>Status</th><th>Delivery</th><th>Next due</th><th className="num">Fee</th><th className="num">Paid</th><th className="num">Cost / video</th><th className="num">GMV</th><th className="num">Return</th></tr></thead>
             <tbody>{list.map((r) => (
               <tr key={r.id} className="clickable" onClick={() => setOpen(r)}>
                 <td><div className="row" style={{ gap: 10 }}><Avatar name={r.hub_creators?.handle} /><div style={{ minWidth: 0 }}><div className="cell-main">@{r.hub_creators?.handle || '—'}</div><div className="cell-sub trunc" style={{ maxWidth: 200 }}>{r.title}</div></div></div></td>
                 <td><Badge tone={r.status === 'active' ? 'ok' : r.status === 'pending_approval' ? 'warn' : r.status === 'cancelled' ? 'no' : undefined}>{label(RETAINER_STATUS, r.status)}</Badge></td>
-                <td><b>{r.posted}</b><span className="dim"> / {r.total}</span>{r.late > 0 && <Badge tone="no">{r.late} late</Badge>}</td>
+                <td style={{ minWidth: 170 }}>
+                  <div className="row between small" style={{ whiteSpace: 'nowrap', gap: 8 }}><span><b>{r.posted}</b><span className="dim"> of {r.total} posted</span></span>{r.late > 0 && <span className="down" style={{ fontWeight: 700 }}>{r.late} late</span>}</div>
+                  <div className="bar" style={{ height: 6, marginTop: 6 }}><i style={{ width: (r.total ? (r.posted / r.total) * 100 : 0) + '%' }} /></div>
+                </td>
                 <td>{r.next ? fmtDate(r.next.due_date) : <span className="dim">—</span>}</td>
                 <td className="num">{money(r.fee)}<span className="dim small">{r.period === 'monthly' ? '/mo' : r.period === 'per_video' ? '/vid' : ''}</span></td>
-                <td className="num">{money(r.paid)}</td>
-                <td className="num">{r.owedNow ? <b className="down">{money(r.owedNow)}</b> : '—'}</td>
+                <td className="num">{money(r.paid)}{r.owedNow ? <div className="small down" style={{ fontWeight: 700 }}>{money(r.owedNow)} due</div> : null}</td>
                 <td className="num">{r.cpv !== null ? money(r.cpv) : '—'}</td>
                 <td className="num">{money(r.gmv)}</td>
-                <td className="num" style={{ fontWeight: 600 }}>{r.roi !== null ? <span className={r.roi >= 1 ? 'up' : 'down'}>{r.roi.toFixed(1)}x</span> : '—'}</td>
+                <td className="num">{r.roi !== null ? <span className={`metric-pill ${r.roi >= 3 ? 'ok' : r.roi >= 1 ? 'mid' : 'no'}`}>{r.roi.toFixed(1)}x</span> : <span className="metric-pill none">—</span>}</td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -184,20 +186,24 @@ function RetainerDrawer({ r, edit, onClose, onEdit, onChange }: { r: any; edit: 
 
   return (
     <Drawer onClose={onClose}>
-      <div className="modal-head" style={{ padding: 24 }}>
-        <div className="row" style={{ gap: 12 }}><Avatar name={r.hub_creators?.handle} size={44} /><div><h3>@{r.hub_creators?.handle}</h3><p className="small dim">{r.title}</p></div></div>
-        <div className="row">{edit && <button className="btn btn-sm" onClick={onEdit}>Edit</button>}<button className="btn btn-sm" onClick={onClose}>Close</button></div>
-      </div>
-      <div style={{ padding: '0 24px 24px' }} className="stack">
-        <div className="small" style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 8 }}>
+      <DrawerHero title={'@' + (r.hub_creators?.handle || 'creator')} sub={r.title} avatar={<Avatar name={r.hub_creators?.handle} size={52} ring />}
+        actions={<>{edit && <button className="btn btn-sm" onClick={onEdit}>Edit</button>}<button className="btn btn-sm" onClick={onClose}>Close</button></>}>
+        <div className="mini-stats">
+          <div><div className="l">Posted</div><div className="v">{ds.filter((d) => d.status === 'posted').length} / {ds.length}</div></div>
+          <div><div className="l">Paid</div><div className="v">{money(ps.filter((p) => p.status === 'paid').reduce((a, p) => a + Number(p.amount), 0))}</div></div>
+          <div><div className="l">Video GMV</div><div className="v">{money(ds.reduce((a, d) => a + Number(d.gmv || 0), 0))}</div></div>
+        </div>
+      </DrawerHero>
+      <div className="drawer-body">
+        <div className="kv">
           <span className="dim">Status</span><span>{label(RETAINER_STATUS, r.status)}{r.approved_at ? ` · approved ${fmtDate(r.approved_at)}` : ''}</span>
           <span className="dim">Fee</span><span>{money(r.fee)} {r.period === 'monthly' ? 'per month' : r.period === 'per_video' ? 'per video' : 'one-off'}</span>
           <span className="dim">Dates</span><span>{fmtDate(r.start_date, true)} to {r.end_date ? fmtDate(r.end_date, true) : 'ongoing'}</span>
           <span className="dim">Terms</span><span>{r.payment_terms || '—'}</span>
         </div>
-        {r.notes && <div className="small" style={{ background: 'var(--bg-alt)', padding: 12, borderRadius: 12, whiteSpace: 'pre-wrap' }}>{r.notes}</div>}
+        {r.notes && <div className="note-box">{r.notes}</div>}
 
-        <Card title="Videos" sub={`${ds.filter((d) => d.status === 'posted').length} of ${ds.length} posted`} action={edit ? <button className="btn btn-sm" onClick={addVideo}><Plus className="icon" />Add</button> : null}>
+        <Card icon={Clapperboard} title="Videos" sub={`${ds.filter((d) => d.status === 'posted').length} of ${ds.length} posted`} action={edit ? <button className="btn btn-sm" onClick={addVideo}><Plus className="icon" />Add</button> : null}>
           {ds.length === 0 ? <p className="card-pad small dim">No videos scheduled.</p> : ds.map((d, i) => {
             const late = d.status === 'due' && d.due_date && d.due_date < t;
             return (
@@ -213,7 +219,7 @@ function RetainerDrawer({ r, edit, onClose, onEdit, onChange }: { r: any; edit: 
           })}
         </Card>
 
-        <Card title="Payments" sub={`${money(ps.filter((p) => p.status === 'paid').reduce((a, p) => a + Number(p.amount), 0))} paid`}>
+        <Card icon={Wallet} tone="ok" title="Payments" sub={`${money(ps.filter((p) => p.status === 'paid').reduce((a, p) => a + Number(p.amount), 0))} paid`}>
           {ps.length === 0 ? <p className="card-pad small dim">No payments scheduled.</p> : ps.map((p) => {
             const overdue = p.status === 'due' && p.due_date && p.due_date < t;
             return (

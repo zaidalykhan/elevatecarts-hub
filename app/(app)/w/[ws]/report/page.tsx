@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { RefreshCw, Send, Printer } from 'lucide-react';
+import { RefreshCw, Send, Printer, DollarSign, Wallet, Gauge, ShoppingBag, Receipt, Trophy, Users, History, FileText, Sparkles } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -57,24 +57,24 @@ export default function ReportPage({ params }: { params: { ws: string } }) {
       </PageHead>
 
       {!reports ? <Skeleton h={300} /> : !d ? (
-        <Card><Empty title="No report yet" action={edit ? <button className="btn btn-primary" onClick={() => generate(false)}>Build last week&apos;s report</button> : null}>The first report is created next Monday.</Empty></Card>
+        <Card><Empty icon={FileText} title="No report yet" action={edit ? <button className="btn btn-primary" onClick={() => generate(false)}>Build last week&apos;s report</button> : null}>The first report is created next Monday.</Empty></Card>
       ) : (
         <div className="stack">
-          {sel.summary && <Card pad><p style={{ fontSize: 15, lineHeight: 1.7 }}>{sel.summary}</p>{sel.sent_at && <p className="small dim mt8">Emailed {fmtDate(sel.sent_at, true)}</p>}</Card>}
+          {sel.summary && <Card night icon={Sparkles} title="The week in one paragraph" sub={sel.sent_at ? `Emailed to the client ${fmtDate(sel.sent_at, true)}` : 'Not emailed yet'} pad><p style={{ fontSize: 16, lineHeight: 1.7, color: '#e4e4e7' }}>{sel.summary.replace(/^[^:]+: /, '')}</p></Card>}
           <div className="grid g5">
-            <Stat label="GMV Max revenue" value={money(d.gmv.revenue)} delta={change(d.gmv.revenue, d.prev.revenue)} foot="vs week before" />
-            <Stat label="Ad spend" value={money(d.gmv.spend)} delta={change(d.gmv.spend, d.prev.spend)} deltaGoodWhenUp={false} foot="vs week before" />
-            <Stat label="ROAS" value={roas(d.gmv.roas)} foot={`was ${roas(d.prev.roas)}`} />
-            <Stat label="Orders" value={num(d.gmv.orders)} delta={change(d.gmv.orders, d.prev.orders)} foot="vs week before" />
-            <Stat label="Cost per order" value={money(d.gmv.cpo, { cents: true })} foot={`was ${money(d.prev.cpo, { cents: true })}`} />
+            <Stat icon={DollarSign} label="GMV Max revenue" value={money(d.gmv.revenue)} delta={change(d.gmv.revenue, d.prev.revenue)} foot="vs week before" />
+            <Stat icon={Wallet} label="Ad spend" value={money(d.gmv.spend)} delta={change(d.gmv.spend, d.prev.spend)} deltaGoodWhenUp={false} foot="vs week before" />
+            <Stat icon={Gauge} label="ROAS" value={roas(d.gmv.roas)} foot={`was ${roas(d.prev.roas)}`} />
+            <Stat icon={ShoppingBag} label="Orders" value={num(d.gmv.orders)} delta={change(d.gmv.orders, d.prev.orders)} foot="vs week before" />
+            <Stat icon={Receipt} label="Cost per order" value={money(d.gmv.cpo, { cents: true })} foot={`was ${money(d.prev.cpo, { cents: true })}`} />
           </div>
           <div className="grid g2">
-            <Card title="Top videos" sub="By revenue this week">
+            <Card icon={Trophy} title="Top videos" sub="By revenue this week">
               {d.top.length === 0 ? <Empty title="No video sales this week" /> : d.top.map((x: any, i: number) => (
-                <div key={i} className="brief-item"><Avatar name={x.creator || 'V'} /><div className="grow" style={{ minWidth: 0 }}><div className="brief-title trunc">{x.creator ? '@' + x.creator : 'Video ' + x.item_id}</div><div className="brief-detail trunc">{x.product}</div></div><div style={{ textAlign: 'right' }}><b>{money(x.revenue)}</b><div className="small dim">{x.orders} orders · {roas(x.roas)}</div></div></div>
+                <div key={i} className="list-item center"><span className="num-font" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--text-dim)' }}>{i + 1}</span><Avatar name={x.creator || 'V'} /><div className="grow" style={{ minWidth: 0 }}><div className="brief-title trunc">{x.creator ? '@' + x.creator : 'Unattributed video'}</div><div className="brief-detail trunc">{x.product}</div></div><div style={{ textAlign: 'right' }}><b>{money(x.revenue)}</b><div className="small dim">{x.orders} orders · {roas(x.roas)}</div></div></div>
               ))}
             </Card>
-            <Card title="Creator program" pad>
+            <Card icon={Users} title="Creator program" sub="What the creator team delivered" pad>
               <div className="grid g2" style={{ gap: 18 }}>
                 {[['Creators added', d.stats.creators_added], ['Selling now', d.stats.active_creators], ['Active retainers', d.stats.active_retainers], ['Retainer videos posted', d.stats.posted], ['Samples shipped', d.stats.samples_shipped], ['Sample cost', money(d.stats.sample_cost)]].map(([l, v]) => (
                   <div key={l as string}><div className="small dim">{l}</div><div className="stat-value" style={{ fontSize: 22 }}>{v ?? 0}</div></div>
@@ -82,7 +82,7 @@ export default function ReportPage({ params }: { params: { ws: string } }) {
               </div>
             </Card>
           </div>
-          <Card title="What we changed" sub={`${decisions.length} logged this week`}>
+          <Card icon={History} title="What we changed" sub={`${decisions.length} logged this week`}>
             {decisions.length === 0 ? <Empty title="No changes logged this week" /> : decisions.map((x) => (
               <div key={x.id} className="brief-item"><div className="grow" style={{ minWidth: 0 }}><div className="brief-title trunc">{actionLabel(x.action)}{x.entity_name ? ': ' + x.entity_name : ''}</div><div className="brief-detail">{fmtDate(x.created_at)}{x.reason ? ' · ' + x.reason : ''}</div></div><VerdictBadge d={x} /></div>
             ))}

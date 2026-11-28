@@ -1,12 +1,13 @@
 'use client';
 import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { RefreshCw, Search, Download, ExternalLink, ArrowDown, ArrowUp, Eye } from 'lucide-react';
+import { RefreshCw, Search, Download, ExternalLink, ArrowDown, ArrowUp, Eye, Flame, PauseCircle, TrendingUp, Clapperboard, Gauge, Package, Megaphone, AlertTriangle, SearchX, Rocket, EyeOff, RotateCcw } from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { useGmv } from '@/lib/useGmv';
 import { classify, effectiveRoasTarget, effectiveCpoTarget } from '@/lib/brief';
 import { PageHead } from '@/components/Shell';
-import { Card, Empty, Skeleton, Avatar, Badge, Drawer, useLocal } from '@/components/ui';
+import { Card, Empty, Skeleton, Avatar, Badge, Drawer, DrawerHero, Stat, RoasPill, Meter, useLocal } from '@/components/ui';
+import { creativeName, creativeSub } from '@/lib/creative';
 import { RangePicker } from '@/components/RangePicker';
 import { ActionModal, type ActionKind } from '@/components/ActionModal';
 import { money, roas, num, cls } from '@/lib/format';
@@ -22,11 +23,6 @@ function csv(rows: Creative[]) {
   const blob = new Blob([[head.join(','), ...body].join('\n')], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'gmv-max-videos.csv'; a.click();
-}
-
-function Fatigue({ v }: { v: number | null }) {
-  if (v === null) return <span className="dim">—</span>;
-  return <Badge tone={v >= 70 ? 'no' : v >= 40 ? 'warn' : 'ok'}>{v}</Badge>;
 }
 
 function GmvInner({ ws }: { ws: string }) {
@@ -86,6 +82,15 @@ function GmvInner({ ws }: { ws: string }) {
       {error && <div className="alert err" style={{ marginBottom: 16 }}>{error}</div>}
       {r && r.warnings.length > 0 && <div className="alert" style={{ marginBottom: 16 }}>Some data was incomplete: {r.warnings.slice(0, 2).join('; ')}</div>}
 
+      {r && (
+        <div className="grid g4" style={{ marginBottom: 18 }}>
+          <Stat night label="Revenue" icon={TrendingUp} value={money(r.totals.revenue)} foot={<><b style={{ color: '#fff' }}>{roas(r.totals.roas)}</b> ROAS on {money(r.totals.spend)} spend</>} spark={r.daily.map((d) => d.revenue)} />
+          <Stat label="Pause candidates" icon={PauseCircle} value={counts.pause} tone={counts.pause ? 'no' : 'ok'} foot={counts.pause ? <>about <b className="down">{money(tagged.filter((x) => x.tag === 'pause').reduce((a, x) => a + Math.max(0, x.c.spend - x.c.revenue / roasT), 0) / days)}/day</b> above target</> : 'Nothing wasting budget'} />
+          <Stat label="Scale candidates" icon={Megaphone} value={counts.scale} tone={counts.scale ? 'ok' : undefined} foot={`ROAS 1.3x over target with 3+ orders`} />
+          <Stat label="Wearing out" icon={Flame} value={counts.watch} foot="performance falling vs prior period" />
+        </div>
+      )}
+
       <div className="row between wrap" style={{ marginBottom: 12 }}>
         <div className="seg">
           <button className={tab === 'videos' ? 'on' : ''} onClick={() => setTab('videos')}>Videos<span className="n">{r?.creatives.length ?? ''}</span></button>
@@ -94,10 +99,7 @@ function GmvInner({ ws }: { ws: string }) {
         </div>
         {tab === 'videos' && (
           <div className="row wrap">
-            <div style={{ position: 'relative' }}>
-              <Search className="icon dim" style={{ position: 'absolute', left: 10, top: 11 }} />
-              <input className="input" style={{ paddingLeft: 32, width: 220 }} placeholder="Creator, product, video ID" value={q} onChange={(e) => setQ(e.target.value)} />
-            </div>
+            <div className="input-icon"><Search className="icon" /><input className="input" style={{ width: 230 }} placeholder="Creator, product, video ID" value={q} onChange={(e) => setQ(e.target.value)} /></div>
             <label className="check small" title="Hook and hold rates take longer to load"><input type="checkbox" checked={withViews} onChange={(e) => setWithViews(e.target.checked)} />Watch rates</label>
             <button className="btn" onClick={() => csv(rows)} disabled={!rows.length}><Download className="icon" />CSV</button>
           </div>
@@ -118,12 +120,12 @@ function GmvInner({ ws }: { ws: string }) {
               {view === 'watch' && <>Performance dropping vs the prior period</>}
             </p>
           </div>
-          {loading && !r ? <div className="card-pad stack">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} h={36} />)}</div> : rows.length === 0 ? <Empty title="Nothing here">No videos match this view for the selected dates.</Empty> : (
+          {loading && !r ? <div className="card-pad stack">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} h={36} />)}</div> : rows.length === 0 ? <Empty icon={SearchX} title="Nothing here">No videos match this view for the selected dates.</Empty> : (
             <div className="table-wrap">
               <table className="t">
                 <thead><tr>
-                  <th>Video</th><th>Product</th>
-                  <Th k="spend">Spend</Th><Th k="revenue">Revenue</Th><Th k="orders">Orders</Th><Th k="roas">ROAS</Th><Th k="cpo">CPO</Th><Th k="ctr">CTR</Th><Th k="cvr">CVR</Th><Th k="fatigue">Fatigue</Th>
+                  <th>Video</th>
+                  <Th k="spend">Spend</Th><Th k="revenue">Revenue</Th><Th k="orders">Orders</Th><Th k="roas">ROAS</Th><Th k="cpo">CPO</Th><Th k="ctr">CTR · CVR</Th><Th k="fatigue">Fatigue</Th>
                   {edit && <th />}
                 </tr></thead>
                 <tbody>
@@ -133,29 +135,27 @@ function GmvInner({ ws }: { ws: string }) {
                       <tr key={c.campaign_id + ':' + c.item_id + ':' + c.item_group_id} className="clickable" onClick={() => setOpen(c)}>
                         <td>
                           <div className="row" style={{ gap: 10 }}>
-                            <Avatar name={c.creator || (c.is_card ? 'PC' : 'V')} src={c.creator_avatar} />
-                            <div style={{ minWidth: 0, maxWidth: 220 }}>
-                              <div className="cell-main trunc">{c.is_card ? 'Product card' : c.creator ? '@' + c.creator : 'Video ' + c.item_id}</div>
-                              <div className="cell-sub trunc">{c.title || c.campaign}</div>
+                            {c.creator ? <Avatar name={c.creator} src={c.creator_avatar} /> : <span className="thumb" style={{ width: 34, height: 34, borderRadius: '50%' }}>{c.is_card ? <Package className="icon" /> : <Clapperboard className="icon" />}</span>}
+                            <div style={{ minWidth: 0, maxWidth: 280 }}>
+                              <div className={cls('cell-main trunc', !c.creator && !c.is_card && 'dim')}>{creativeName(c)}</div>
+                              <div className="cell-sub trunc" title={c.title || undefined}>{c.product || c.campaign}</div>
                             </div>
                           </div>
                         </td>
-                        <td><div className="cell-sub trunc" style={{ maxWidth: 180 }}>{c.product}</div></td>
                         <td className="num">{money(c.spend)}</td>
                         <td className="num">{money(c.revenue)}</td>
                         <td className="num">{num(c.orders)}</td>
-                        <td className={cls('num', c.spend > 0 && (c.roas >= roasT ? 'up' : 'down'))} style={{ fontWeight: 600 }}>{roas(c.roas)}</td>
+                        <td className="num"><RoasPill v={c.roas} target={roasT} /></td>
                         <td className="num">{c.orders ? money(c.cpo, { cents: true }) : '—'}</td>
-                        <td className="num">{(c.ctr * 100).toFixed(2)}%</td>
-                        <td className="num">{(c.cvr * 100).toFixed(2)}%</td>
-                        <td className="num"><Fatigue v={c.fatigue} /></td>
+                        <td className="num"><div>{(c.ctr * 100).toFixed(2)}%</div><div className="cell-sub">{(c.cvr * 100).toFixed(2)}%</div></td>
+                        <td className="num"><Meter v={c.fatigue} /></td>
                         {edit && (
                           <td className="num" onClick={(e) => e.stopPropagation()}>
                             {c.is_card ? null : tag === 'excluded'
-                              ? <button className="btn btn-sm" onClick={() => setAct({ kind: 'add_creative', c })}>Add back</button>
+                              ? <button className="btn btn-sm btn-icon" title="Add back to GMV Max" aria-label="Add back" onClick={() => setAct({ kind: 'add_creative', c })}><RotateCcw className="icon" /></button>
                               : <div className="row" style={{ justifyContent: 'flex-end' }}>
-                                  <button className="btn btn-sm btn-ok" onClick={() => setAct({ kind: 'creative_boost', c })}>Boost</button>
-                                  <button className="btn btn-sm btn-danger" onClick={() => setAct({ kind: 'remove_creative', c })}>Exclude</button>
+                                  <button className="btn btn-sm btn-icon btn-ok" title="Boost" aria-label="Boost" onClick={() => setAct({ kind: 'creative_boost', c })}><Rocket className="icon" /></button>
+                                  <button className="btn btn-sm btn-icon btn-danger" title="Exclude from GMV Max" aria-label="Exclude" onClick={() => setAct({ kind: 'remove_creative', c })}><EyeOff className="icon" /></button>
                                 </div>}
                           </td>
                         )}
@@ -179,7 +179,7 @@ function GmvInner({ ws }: { ws: string }) {
                 <tr key={p.item_group_id}>
                   <td><div className="row" style={{ gap: 10 }}>{p.image ? <img className="thumb" src={p.image} alt="" /> : <span className="thumb" />}<div style={{ minWidth: 0, maxWidth: 360 }}><div className="cell-main trunc">{p.name}</div><div className="cell-sub mono">{p.item_group_id}</div></div></div></td>
                   <td className="num">{money(p.spend)}</td><td className="num">{money(p.revenue)}</td><td className="num">{num(p.orders)}</td>
-                  <td className={cls('num', p.roas >= roasT ? 'up' : 'down')} style={{ fontWeight: 600 }}>{roas(p.roas)}</td>
+                  <td className="num"><RoasPill v={p.roas} target={roasT} /></td>
                   <td className="num">{p.orders ? money(p.cpo, { cents: true }) : '—'}</td>
                   <td className="num">{r.totals.spend ? ((p.spend / r.totals.spend) * 100).toFixed(0) + '%' : '—'}</td>
                   {edit && <td className="num"><button className="btn btn-sm" onClick={() => {
@@ -203,7 +203,7 @@ function GmvInner({ ws }: { ws: string }) {
                   <td><div className="cell-main">{c.name}</div><div className="cell-sub mono">{c.id}</div></td>
                   <td>{c.bid_type === 'CUSTOM' ? <Badge>Target {c.target_roi}x</Badge> : <Badge>{c.bid_type || 'Max delivery'}</Badge>}</td>
                   <td className="num">{money(c.spend)}</td><td className="num">{money(c.revenue)}</td><td className="num">{num(c.orders)}</td>
-                  <td className={cls('num', c.roas >= roasT ? 'up' : 'down')} style={{ fontWeight: 600 }}>{roas(c.roas)}</td>
+                  <td className="num"><RoasPill v={c.roas} target={roasT} /></td>
                   <td className="num">{c.orders ? money(c.cpo, { cents: true }) : '—'}</td>
                   {edit && <td className="num"><div className="row" style={{ justifyContent: 'flex-end' }}>
                     <button className="btn btn-sm" onClick={() => setAct({ kind: 'update_budget', camp: c })}>Budget</button>
@@ -219,22 +219,22 @@ function GmvInner({ ws }: { ws: string }) {
 
       {open && (
         <Drawer onClose={() => setOpen(null)}>
-          <div className="modal-head" style={{ padding: 24 }}>
-            <div className="row" style={{ gap: 12 }}>
-              <Avatar name={open.creator || 'V'} src={open.creator_avatar} size={44} />
-              <div><h3>{open.creator ? '@' + open.creator : 'Video ' + open.item_id}</h3><p className="small dim">{open.product}</p></div>
+          <DrawerHero title={creativeName(open)} sub={open.product} avatar={open.creator ? <Avatar name={open.creator} src={open.creator_avatar} size={48} ring /> : <span className="shop-mark"><Clapperboard className="icon" /></span>} actions={<button className="btn btn-sm" onClick={() => setOpen(null)}>Close</button>}>
+            <div className="mini-stats">
+              <div><div className="l">Spend</div><div className="v">{money(open.spend)}</div></div>
+              <div><div className="l">Revenue</div><div className="v">{money(open.revenue)}</div></div>
+              <div><div className="l">ROAS</div><div className={cls('v', open.roas >= roasT ? 'up' : 'down')}>{roas(open.roas)}</div></div>
             </div>
-            <button className="btn btn-sm" onClick={() => setOpen(null)}>Close</button>
-          </div>
-          <div style={{ padding: '0 24px 24px' }} className="stack">
+          </DrawerHero>
+          <div className="drawer-body">
             {open.title && <p className="muted">{open.title}</p>}
-            <div className="grid g3">
-              {[['Spend', money(open.spend)], ['Revenue', money(open.revenue)], ['ROAS', roas(open.roas)], ['Orders', num(open.orders)], ['CPO', open.orders ? money(open.cpo, { cents: true }) : '—'], ['Fatigue', open.fatigue ?? '—']].map(([l, v]) => (
-                <div key={l as string} className="card stat" style={{ padding: 14 }}><div className="stat-label">{l}</div><div className="stat-value" style={{ fontSize: 20 }}>{v}</div></div>
-              ))}
+            <div className="mini-stats">
+              <div><div className="l">Orders</div><div className="v">{num(open.orders)}</div></div>
+              <div><div className="l">Cost per order</div><div className="v">{open.orders ? money(open.cpo, { cents: true }) : '—'}</div></div>
+              <div><div className="l">Fatigue</div><div className="v">{open.fatigue ?? '—'}</div></div>
             </div>
-            <Card title="This period vs the one before" pad>
-              {!open.prior ? <p className="small dim">No spend in the prior period, so there is nothing to compare yet.</p> : (
+            <Card icon={Gauge} title="This period vs the one before">
+              {!open.prior ? <p className="small dim card-pad">No spend in the prior period, so there is nothing to compare yet.</p> : (
                 <table className="t"><thead><tr><th /><th className="num">Before</th><th className="num">Now</th></tr></thead><tbody>
                   {[['ROAS', roas(open.prior.roas), roas(open.roas)], ['CPO', money(open.prior.cpo, { cents: true }), money(open.cpo, { cents: true })], ['CTR', (open.prior.ctr * 100).toFixed(2) + '%', (open.ctr * 100).toFixed(2) + '%'], ['CVR', (open.prior.cvr * 100).toFixed(2) + '%', (open.cvr * 100).toFixed(2) + '%'], ['Spend', money(open.prior.spend), money(open.spend)]].map(([l, a, b]) => (
                     <tr key={l}><td>{l}</td><td className="num">{a}</td><td className="num" style={{ fontWeight: 600 }}>{b}</td></tr>
@@ -243,7 +243,7 @@ function GmvInner({ ws }: { ws: string }) {
               )}
             </Card>
             {(open.hook > 0 || open.hold > 0) && (
-              <Card title="Watch rates" pad>
+              <Card icon={Eye} title="Watch rates" pad>
                 <div className="grid g3"><div><div className="small dim">2s hook</div><b>{open.hook.toFixed(1)}%</b></div><div><div className="small dim">6s hold</div><b>{open.hold.toFixed(1)}%</b></div><div><div className="small dim">Completion</div><b>{open.completion.toFixed(1)}%</b></div></div>
               </Card>
             )}

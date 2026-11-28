@@ -4,6 +4,7 @@ import { Modal } from './ui';
 import type { Creative } from '@/lib/tiktok';
 import { money, roas } from '@/lib/format';
 import { useSession } from '@/lib/session';
+import { creativeName } from '@/lib/creative';
 import { invalidateGmv } from '@/lib/useGmv';
 
 export type ActionKind = 'remove_creative' | 'add_creative' | 'creative_boost' | 'max_delivery' | 'update_budget' | 'update_roi' | 'pause_campaign' | 'enable_campaign' | 'note';
@@ -34,7 +35,7 @@ export function ActionModal({ ws, kind, creative, campaign, days, onClose, onDon
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const name = creative ? (creative.creator ? '@' + creative.creator : 'Video ' + creative.item_id) : campaign?.name || 'Account';
+  const name = creative ? creativeName(creative) : campaign?.name || 'Account';
 
   async function go() {
     if (kind === 'note' && !reason.trim()) { setErr('Describe what you changed.'); return; }
