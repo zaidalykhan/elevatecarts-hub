@@ -1,0 +1,128 @@
+'use client';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { Plus, UserPlus } from 'lucide-react';
+import { sb } from '@/lib/supabase';
+import { useSession } from '@/lib/session';
+import { PageHead } from '@/components/Shell';
+import { Card, Empty, Badge, Avatar } from '@/components/ui';
+import { FormModal } from '@/components/Form';
+import { InviteModal } from '@/components/Invite';
+import { fmtDate } from '@/lib/dates';
+
+export default function AdminPage() {
+  const { isAdmin, workspaces, reload, toast } = useSession();
+  const [advertisers, setAdvertisers] = useState<any[]>([]);
+  const [profiles, setProfiles] = useState<any[]>([]);
+  const [members, setMembers] = useState<any[]>([]);
+  const [invites, setInvites] = useState<any[]>([]);
+  const [addShop, setAddShop] = useState(false);
+  const [invite, setInvite] = useState(false);
+
+  const load = async () => {
+    const [a, p, m, i] = await Promise.all([
+      sb().rpc('hub_connected_advertisers'),
+      sb().from('hub_profiles').select('*').order('agency_role').order('email'),
+      sb().from('hub_members').select('*'),
+      sb().from('hub_invites').select('*').is('accepted_at', null).order('created_at', { ascending: false }),
+    ]);
+    setAdvertisers(a.data || []); setProfiles(p.data || []); setMembers(m.data || []); setInvites(i.data || []);
+  };
+  useEffect(() => { if (isAdmin) load(); }, [isAdmin]);
+
+  if (!isAdmin) return <div className="page"><Empty title="Admins only" /></div>;
+
+  const linked = new Set(workspaces.map((w) => w.advertiser_id).filter(Boolean));
+
+  async function createShop(v: Record<string, any>) {
+    const a = advertisers.find((x) => x.advertiser_id === v.advertiser_id);
+    const { error } = await sb().from('hub_workspaces').insert({ name: v.name, advertiser_id: v.advertiser_id || null, store_id: v.store_id || a?.store_id || null });
+    if (error) return error.message;
+    toast('Shop added'); setAddShop(false); reload();
+  }
+  async function setRole(p: any, agency_role: string) {
+    const { error } = await sb().from('hub_profiles').update({ agency_role }).eq('user_id', p.user_id);
+    if (error) toast(error.message, true); else load();
+  }
+  async function toggleMember(uid: string, ws: string, role: 'team' | 'client') {
+    const has = members.find((m) => m.user_id === uid && m.workspace_id === ws);
+    const { error } = has
+      ? await sb().from('hub_members').delete().eq('user_id', uid).eq('workspace_id', ws)
+      : await sb().from('hub_members').insert({ user_id: uid, workspace_id: ws, role });
+    if (error) toast(error.message, true); else load();
+  }
+
+  const staff = profiles.filter((p) => p.agency_role !== 'client');
+  const clients = profiles.filter((p) => p.agency_role === 'client');
+
+  return (
+    <div className="page">
+      <PageHead kicker="Admin" title="Shops and people" sub="Add shops, link TikTok ad accounts and decide who sees what.">
+        <button className="btn" onClick={() => setInvite(true)}><UserPlus className="icon" />Invite team member</button>
+        <button className="btn btn-primary" onClick={() => setAddShop(true)}><Plus className="icon" />Add shop</button>
+      </PageHead>
+
+      <Card title="Shops" sub={`${workspaces.length} shops · ${advertisers.length} TikTok ad accounts connected`}>
+        {workspaces.length === 0 ? <Empty title="No shops yet" /> : (
+          <div className="table-wrap"><table className="t">
+            <thead><tr><th>Shop</th><th>Ad account</th><th>Shop ID</th><th>Team</th><th>Clients</th><th /></tr></thead>
+            <tbody>{workspaces.map((w) => {
+              const ms = members.filter((m) => m.workspace_id === w.id);
+              return (
+                <tr key={w.id}>
+                  <td className="cell-main">{w.name}</td>
+                  <td>{w.advertiser_id ? <span className="mono">{w.advertiser_id}</span> : <Badge tone="warn">Not linked</Badge>}</td>
+                  <td>{w.store_id ? <span className="mono">{w.store_id}</span> : <span className="dim">—</span>}</td>
+                  <td>{ms.filter((m) => m.role === 'team').length}</td>
+                  <td>{ms.filter((m) => m.role === 'client').length}</td>
+                  <td className="num"><Link className="btn btn-sm" href={`/w/${w.id}/settings`}>Settings</Link></td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+        )}
+      </Card>
+
+      <Card title="Team access" sub="Tick the shops each person works on. Admins see everything." className="mt16">
+        {staff.length === 0 ? <Empty title="No team members yet" /> : (
+          <div className="table-wrap"><table className="t">
+            <thead><tr><th>Person</th><th>Role</th>{workspaces.map((w) => <th key={w.id} style={{ textAlign: 'center' }}>{w.name}</th>)}</tr></thead>
+            <tbody>{staff.map((p) => (
+              <tr key={p.user_id}>
+                <td><div className="row" style={{ gap: 10 }}><Avatar name={p.name || p.email} /><div><div className="cell-main">{p.name || p.email}</div><div className="cell-sub">{p.email}</div></div></div></td>
+                <td><select className="select" style={{ height: 30, width: 110, fontSize: 12 }} value={p.agency_role} onChange={(e) => setRole(p, e.target.value)}><option value="admin">Admin</option><option value="team">Team</option><option value="client">Client</option></select></td>
+                {workspaces.map((w) => (
+                  <td key={w.id} style={{ textAlign: 'center' }}>
+                    {p.agency_role === 'admin' ? <span className="dim small">all</span> :
+                      <input type="checkbox" style={{ width: 16, height: 16, accentColor: 'var(--accent)' }} checked={members.some((m) => m.user_id === p.user_id && m.workspace_id === w.id)} onChange={() => toggleMember(p.user_id, w.id, 'team')} aria-label={`${p.email} on ${w.name}`} />}
+                  </td>
+                ))}
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </Card>
+
+      <div className="grid g2 mt16">
+        <Card title="Client logins" sub="Manage per shop from Shop settings">
+          {clients.length === 0 ? <Empty title="No clients have signed in yet" /> : clients.map((p) => (
+            <div key={p.user_id} className="brief-item" style={{ alignItems: 'center' }}><Avatar name={p.email} /><div className="grow"><div className="brief-title">{p.email}</div><div className="brief-detail">{members.filter((m) => m.user_id === p.user_id).map((m) => workspaces.find((w) => w.id === m.workspace_id)?.name).filter(Boolean).join(', ') || 'No shop'}</div></div></div>
+          ))}
+        </Card>
+        <Card title="Pending invites">
+          {invites.length === 0 ? <Empty title="None" /> : invites.map((i) => (
+            <div key={i.id} className="brief-item" style={{ alignItems: 'center' }}><div className="grow"><div className="brief-title">{i.email}</div><div className="brief-detail">{i.role === 'team' ? 'Team' : 'Client'}{i.workspace_id ? ' · ' + (workspaces.find((w) => w.id === i.workspace_id)?.name || '') : ''} · {fmtDate(i.created_at)}</div></div>
+              <button className="btn btn-sm btn-ghost" onClick={async () => { await sb().from('hub_invites').delete().eq('id', i.id); load(); }}>Cancel</button></div>
+          ))}
+        </Card>
+      </div>
+
+      {addShop && <FormModal title="Add shop" fields={[
+        { k: 'name', label: 'Shop / brand name', required: true },
+        { k: 'advertiser_id', label: 'TikTok ad account', type: 'select', options: advertisers.map((a) => ({ v: a.advertiser_id, l: `${a.legacy_name ? a.legacy_name + ' · ' : ''}${a.advertiser_id}${linked.has(a.advertiser_id) ? ' (already linked)' : ''}` })), hint: 'Not listed? Use "Connect another TikTok ad account" in any shop’s settings.' },
+        { k: 'store_id', label: 'TikTok Shop ID', hint: 'Filled in automatically when we already know it' },
+      ]} onClose={() => setAddShop(false)} onSubmit={createShop} submitLabel="Add shop" />}
+      {invite && <InviteModal ws={null} allowTeam onClose={() => setInvite(false)} onDone={load} />}
+    </div>
+  );
+}

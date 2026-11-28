@@ -1,0 +1,43 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FullReport } from './tiktok';
+import type { Targets } from './brief';
+import type { RangeKey } from './dates';
+
+export type GmvPayload = { report: FullReport; targets: Targets | null; fetchedAt: string };
+const memo = new Map<string, { at: number; data: GmvPayload }>();
+
+export function useGmv(ws: string, range: RangeKey, opts: { views?: boolean; enabled?: boolean } = {}) {
+  const key = `${ws}:${range}:${opts.views ? 1 : 0}`;
+  const [data, setData] = useState<GmvPayload | null>(memo.get(key)?.data || null);
+  const [loading, setLoading] = useState(!memo.has(key));
+  const [error, setError] = useState<string | null>(null);
+  const gen = useRef(0); // drop stale responses when the range changes mid-flight
+
+  const load = useCallback(async (fresh = false) => {
+    if (opts.enabled === false) return;
+    const my = ++gen.current;
+    const m = memo.get(key);
+    if (!fresh && m && Date.now() - m.at < 3 * 60 * 1000) { setData(m.data); setLoading(false); return; }
+    setLoading(true); setError(null);
+    try {
+      const r = await fetch(`/api/gmv/report?ws=${ws}&range=${range}${opts.views ? '&views=1' : ''}${fresh ? '&fresh=1' : ''}`);
+      const j = await r.json();
+      if (my !== gen.current) return;
+      if (!r.ok) throw new Error(j.error || 'Could not load data');
+      memo.set(key, { at: Date.now(), data: j });
+      setData(j);
+    } catch (e: any) {
+      if (my === gen.current) setError(e.message);
+    } finally {
+      if (my === gen.current) setLoading(false);
+    }
+  }, [key, ws, range, opts.views, opts.enabled]);
+
+  useEffect(() => { setData(memo.get(key)?.data || null); load(); }, [key, load]);
+  return { data, loading, error, refresh: () => load(true) };
+}
+
+export function invalidateGmv(ws: string) {
+  Array.from(memo.keys()).filter((k) => k.startsWith(ws + ':')).forEach((k) => memo.delete(k));
+}

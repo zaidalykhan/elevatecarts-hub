@@ -1,0 +1,44 @@
+import { NextResponse } from 'next/server';
+import { access, workspaceToken } from '@/lib/supabase-server';
+import { accountToday, fullReport } from '@/lib/tiktok';
+import { resolveRange, monthStart, type RangeKey } from '@/lib/dates';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+const cache = new Map<string, { at: number; data: unknown }>();
+const TTL = 3 * 60 * 1000;
+
+export async function GET(req: Request) {
+  const u = new URL(req.url);
+  const ws = u.searchParams.get('ws') || '';
+  const range = (u.searchParams.get('range') || '7d') as RangeKey;
+  const fresh = u.searchParams.get('fresh') === '1';
+  const views = u.searchParams.get('views') === '1';
+
+  const { user, canView, s } = await access(ws);
+  if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  if (!canView) return NextResponse.json({ error: 'No access to this shop' }, { status: 403 });
+
+  const key = `${ws}:${range}:${u.searchParams.get('start')}:${u.searchParams.get('end')}:${views}`;
+  const hit = cache.get(key);
+  if (!fresh && hit && Date.now() - hit.at < TTL) return NextResponse.json(hit.data);
+
+  try {
+    const conn = await workspaceToken(ws);
+    const { tz, today } = await accountToday(conn);
+    let { start, end } = resolveRange(range, today);
+    const cs = u.searchParams.get('start'), ce = u.searchParams.get('end');
+    if (cs && ce && /^\d{4}-\d{2}-\d{2}$/.test(cs) && /^\d{4}-\d{2}-\d{2}$/.test(ce)) { start = cs; end = ce; }
+
+    const [report, targetsRes] = await Promise.all([
+      fullReport(conn, start, end, tz, today, { viewRates: views }),
+      s.from('hub_targets').select('*').eq('workspace_id', ws).eq('month', monthStart(today)).maybeSingle(),
+    ]);
+    const data = { report, targets: targetsRes.data || null, fetchedAt: new Date().toISOString() };
+    cache.set(key, { at: Date.now(), data });
+    return NextResponse.json(data);
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message || 'Could not load TikTok data' }, { status: 502 });
+  }
+}

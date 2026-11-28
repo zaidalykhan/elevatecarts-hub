@@ -1,0 +1,48 @@
+import { NextResponse } from 'next/server';
+import { access, workspaceToken } from '@/lib/supabase-server';
+import { accountToday, dailyTotals } from '@/lib/tiktok';
+import { addDays, monthStart } from '@/lib/dates';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
+
+const cache = new Map<string, { at: number; data: unknown }>();
+
+/** Light, fast numbers for the agency home: month to date, last 7 days vs the 7 before, yesterday. */
+export async function GET(req: Request) {
+  const ws = new URL(req.url).searchParams.get('ws') || '';
+  const { user, canView, s } = await access(ws);
+  if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  if (!canView) return NextResponse.json({ error: 'No access' }, { status: 403 });
+
+  const hit = cache.get(ws);
+  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return NextResponse.json(hit.data);
+
+  try {
+    const conn = await workspaceToken(ws);
+    const { today } = await accountToday(conn);
+    const ms = monthStart(today);
+    const from = [ms, addDays(today, -13)].sort()[0];
+    const [rows, t] = await Promise.all([
+      dailyTotals(conn, from, today),
+      s.from('hub_targets').select('*').eq('workspace_id', ws).eq('month', ms).maybeSingle(),
+    ]);
+    const sum = (rs: typeof rows) => {
+      const spend = rs.reduce((a, r) => a + r.spend, 0), revenue = rs.reduce((a, r) => a + r.revenue, 0), orders = rs.reduce((a, r) => a + r.orders, 0);
+      return { spend, revenue, orders, roas: spend ? revenue / spend : 0 };
+    };
+    const data = {
+      today,
+      mtd: sum(rows.filter((r) => r.date >= ms)),
+      last7: sum(rows.filter((r) => r.date > addDays(today, -7))),
+      prev7: sum(rows.filter((r) => r.date <= addDays(today, -7) && r.date > addDays(today, -14))),
+      yesterday: sum(rows.filter((r) => r.date === addDays(today, -1))),
+      spark: rows.filter((r) => r.date > addDays(today, -14)).map((r) => r.revenue),
+      targets: t.data || null,
+    };
+    cache.set(ws, { at: Date.now(), data });
+    return NextResponse.json(data);
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message }, { status: 502 });
+  }
+}
