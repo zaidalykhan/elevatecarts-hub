@@ -11,13 +11,20 @@ const TT = 'https://business-api.tiktok.com/open_api/v1.3';
 
 export type Conn = { advertiser_id: string; store_id: string; access_token: string };
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function ttGet(conn: Conn, path: string, params: Record<string, unknown>) {
   const url = new URL(TT + path);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
-  const r = await fetch(url.toString(), { headers: { 'Access-Token': conn.access_token }, cache: 'no-store' });
-  const j = await r.json();
-  if (j.code !== 0) throw new Error(j.message || 'TikTok error ' + j.code);
-  return j.data;
+  // TikTok rate-limits bursts ("Too many requests"): back off and retry instead of dropping data.
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(url.toString(), { headers: { 'Access-Token': conn.access_token }, cache: 'no-store' });
+    const j = await r.json().catch(() => ({ code: -1, message: 'Bad response from TikTok' }));
+    if (j.code === 0) return j.data;
+    const limited = r.status === 429 || /too many requests|rate limit/i.test(j.message || '') || j.code === 51021 || j.code === 40100;
+    if (limited && attempt < 5) { await sleep(700 * 2 ** attempt + Math.random() * 300); continue; }
+    throw new Error(j.message || 'TikTok error ' + j.code);
+  }
 }
 
 export async function ttPost(conn: Conn, path: string, body: Record<string, unknown>) {
@@ -75,7 +82,11 @@ export type DayRow = { date: string; spend: number; revenue: number; orders: num
 
 /** Account-level daily totals for GMV Max (spend / revenue / orders). */
 export async function dailyTotals(conn: Conn, start: string, end: string): Promise<DayRow[]> {
-  const rows = await report(conn, start, end, ['advertiser_id', 'stat_time_day'], ['cost', 'orders', 'gross_revenue'], {});
+  // TikTok allows at most 30 days per request when splitting by day.
+  const windows: [string, string][] = [];
+  for (let a = start; a <= end; a = addDays(a, 30)) { const b = addDays(a, 29); windows.push([a, b < end ? b : end]); }
+  const parts = await Promise.all(windows.map(([a, b]) => report(conn, a, b, ['advertiser_id', 'stat_time_day'], ['cost', 'orders', 'gross_revenue'], {})));
+  const rows = parts.flat();
   return rows
     .map((r) => ({ date: String(r.dimensions?.stat_time_day || '').slice(0, 10), spend: f(r.metrics?.cost), revenue: f(r.metrics?.gross_revenue), orders: i(r.metrics?.orders) }))
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -155,7 +166,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   });
 
   const prodMeta: Record<string, { name: string; image: string | null }> = {};
-  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 8, async (cid) => {
+  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 4, async (cid) => {
     try {
       const pa = await report(conn, start, end, ['item_group_id'], ['product_name', 'product_image_url'], { campaign_ids: [cid] });
       pa.forEach((p) => { const g = String(p.dimensions?.item_group_id); prodMeta[g] = { name: p.metrics?.product_name || '', image: p.metrics?.product_image_url || null }; });
@@ -170,7 +181,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   const deliveryMets = ['creative_delivery_status', 'cost', 'orders', 'cost_per_order', 'gross_revenue', 'product_impressions', 'product_clicks', 'ad_click_rate', 'ad_conversion_rate'];
   const rows: Creative[] = [];
   const priorMap: Record<string, Creative['prior']> = {};
-  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 8, async (cid) => {
+  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 5, async (cid) => {
     const gids = gidsByCamp[cid];
     try {
       const [curRows, priorRows] = await Promise.all([
@@ -207,7 +218,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   const pairs = campIds.flatMap((cid) => (gidsByCamp[cid] || []).map((gid) => ({ cid, gid })));
   const attr: Record<string, { title: string | null; creator: string; avatar: string | null; type: string; auth: string }> = {};
   const views: Record<string, { hook: number; hold: number; completion: number }> = {};
-  await pool(pairs, 12, async ({ cid, gid }) => {
+  await pool(pairs, 6, async ({ cid, gid }) => {
     try {
       const a = await report(conn, start, end, ['item_id'], ['title', 'tt_account_name', 'tt_account_profile_image_url', 'tt_account_authorization_type', 'shop_content_type'], { campaign_ids: [cid], item_group_ids: [gid] });
       a.forEach((r) => {

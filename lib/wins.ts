@@ -28,15 +28,16 @@ export function suggestWins(r: FullReport | null, decisions: any[], cards: Score
   const month = r ? r.end.slice(0, 7) : new Date().toISOString().slice(0, 7);
   if (r && r.totals.revenue > 0) {
     const vids = r.creatives.filter((c) => !c.is_card && c.item_id && c.orders > 0);
-    const top = [...vids].sort((a, b) => b.revenue - a.revenue)[0];
+    // A "win" has to pay back: only videos at 2x ROAS or better qualify.
+    const top = [...vids].filter((c) => c.roas >= 2).sort((a, b) => b.revenue - a.revenue)[0];
     if (top) out.push({
-      kind: 'video', metric: money(top.revenue), title: `${creativeName(top)}'s video on ${top.product || 'one product'}`,
+      kind: 'video', metric: money(top.revenue), title: top.product ? `${creativeName(top)}'s video on ${top.product}` : `${creativeName(top)}'s video`,
       detail: `${top.orders.toLocaleString()} orders at ${top.roas.toFixed(1)}x ROAS in 30 days`, how: 'A creator video pushed through GMV Max and kept running while it paid back.',
       link: top.creator ? `https://www.tiktok.com/@${top.creator}/video/${top.item_id}` : null, source_key: `video:${top.item_id}:${month}`, period: month,
     });
     const eff = [...vids].filter((c) => c.orders >= 10 && c.item_id !== top?.item_id).sort((a, b) => b.roas - a.roas)[0];
     if (eff && eff.roas >= 3) out.push({
-      kind: 'roas', metric: `${eff.roas.toFixed(1)}x ROAS`, title: `${creativeName(eff)} on ${eff.product || 'one product'}`,
+      kind: 'roas', metric: `${eff.roas.toFixed(1)}x ROAS`, title: eff.product ? `${creativeName(eff)} on ${eff.product}` : `${creativeName(eff)}'s video`,
       detail: `${money(eff.revenue)} from ${money(eff.spend)} of ad spend, ${eff.orders} orders`, how: 'Found in the daily brief and boosted while it was beating the target.',
       source_key: `roas:${eff.item_id}:${month}`, period: month,
     });
