@@ -78,7 +78,7 @@ export async function accountToday(conn: Conn): Promise<{ tz: string; today: str
   return { tz, today: todayIn(tz) };
 }
 
-async function report(conn: Conn, start: string, end: string, dims: string[], mets: string[], filtering: Record<string, unknown>) {
+export async function report(conn: Conn, start: string, end: string, dims: string[], mets: string[], filtering: Record<string, unknown>) {
   const all: any[] = [];
   for (let page = 1; page <= 20; page++) {
     const d = await ttGet(conn, '/gmv_max/report/get/', {
