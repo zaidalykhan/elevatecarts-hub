@@ -209,7 +209,7 @@ function GmvInner({ ws }: { ws: string }) {
               <thead><tr><th>Campaign</th><th>Bidding</th><th className="num">Spend</th><th className="num">Revenue</th><th className="num">Orders</th><th className="num">ROAS</th><th className="num">CPO</th>{edit && <th />}</tr></thead>
               <tbody>{r.campaigns.map((c) => (
                 <tr key={c.id}>
-                  <td><div className="cell-main">{c.name}</div><div className="cell-sub mono">{c.id}</div></td>
+                  <td><div className="cell-main">{c.type === 'LIVE' && <Badge tone="info">Live</Badge>} {c.name}</div><div className="cell-sub mono">{c.id}{c.type === 'LIVE' ? ' · LIVE sales count in totals; video detail is for product campaigns' : ''}</div></td>
                   <td>{c.bid_type === 'CUSTOM' ? <Badge>Target {c.target_roi}x</Badge> : <Badge>{c.bid_type || 'Max delivery'}</Badge>}</td>
                   <td className="num">{money(c.spend)}</td><td className="num">{money(c.revenue)}</td><td className="num">{num(c.orders)}</td>
                   <td className="num"><RoasPill v={c.roas} target={roasT} /></td>

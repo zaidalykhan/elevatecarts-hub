@@ -78,7 +78,7 @@ export async function accountToday(conn: Conn): Promise<{ tz: string; today: str
   return { tz, today: todayIn(tz) };
 }
 
-export async function report(conn: Conn, start: string, end: string, dims: string[], mets: string[], filtering: Record<string, unknown>) {
+async function report(conn: Conn, start: string, end: string, dims: string[], mets: string[], filtering: Record<string, unknown>) {
   const all: any[] = [];
   for (let page = 1; page <= 20; page++) {
     const d = await ttGet(conn, '/gmv_max/report/get/', {
@@ -110,17 +110,23 @@ export async function dailyTotals(conn: Conn, start: string, end: string): Promi
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export type Campaign = { id: string; name: string; target_roi: number; bid_type: string; spend: number; revenue: number; orders: number; roas: number; cpo: number };
+export type Campaign = { id: string; name: string; type: 'PRODUCT' | 'LIVE'; target_roi: number; bid_type: string; spend: number; revenue: number; orders: number; roas: number; cpo: number };
 
-export async function campaigns(conn: Conn, start: string, end: string, filter: Record<string, unknown> = { gmv_max_promotion_types: ['PRODUCT'] }): Promise<Campaign[]> {
-  const rows = await report(conn, start, end, ['campaign_id'], ['campaign_id', 'campaign_name', 'roas_bid', 'bid_type', 'cost', 'orders', 'gross_revenue'], filter);
-  return rows.map((c) => {
-    const spend = f(c.metrics?.cost), revenue = f(c.metrics?.gross_revenue), orders = i(c.metrics?.orders);
-    return {
-      id: String(c.dimensions?.campaign_id), name: c.metrics?.campaign_name || '', target_roi: f(c.metrics?.roas_bid),
-      bid_type: c.metrics?.bid_type || '', spend, revenue, orders, roas: spend ? revenue / spend : 0, cpo: orders ? spend / orders : 0,
-    };
-  }).filter((c) => c.id && c.id !== 'undefined');
+/** Product GMV Max and Live GMV Max campaigns. Both count toward shop totals. */
+export async function campaigns(conn: Conn, start: string, end: string, filter?: Record<string, unknown>): Promise<Campaign[]> {
+  const mets = ['campaign_id', 'campaign_name', 'roas_bid', 'bid_type', 'cost', 'orders', 'gross_revenue'];
+  const pull = async (type: 'PRODUCT' | 'LIVE') => {
+    const rows = await report(conn, start, end, ['campaign_id'], mets, { ...(filter || {}), gmv_max_promotion_types: [type] });
+    return rows.map((c): Campaign => {
+      const spend = f(c.metrics?.cost), revenue = f(c.metrics?.gross_revenue), orders = i(c.metrics?.orders);
+      return {
+        id: String(c.dimensions?.campaign_id), name: c.metrics?.campaign_name || '', type, target_roi: f(c.metrics?.roas_bid),
+        bid_type: c.metrics?.bid_type || '', spend, revenue, orders, roas: spend ? revenue / spend : 0, cpo: orders ? spend / orders : 0,
+      };
+    }).filter((c) => c.id && c.id !== 'undefined');
+  };
+  const [prod, live] = await Promise.all([pull('PRODUCT'), filter?.gmv_max_promotion_types ? Promise.resolve([] as Campaign[]) : pull('LIVE').catch(() => [] as Campaign[])]);
+  return [...prod, ...live].sort((a, b) => b.spend - a.spend);
 }
 
 export type Creative = {
@@ -178,7 +184,8 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   const prevTotals = sumTotals(prev);
 
   const base: FullReport = { start, end, tz, today, totals, prevTotals, daily: cur, campaigns: camps, products: [], creatives: [], warnings };
-  const campIds = camps.map((c) => c.id);
+  // Video and product detail only exists for product campaigns; Live campaigns count in the totals.
+  const campIds = camps.filter((c) => c.type === 'PRODUCT').map((c) => c.id);
   if (!campIds.length || opts.lite) return base;
   const campMeta = Object.fromEntries(camps.map((c) => [c.id, c]));
 
