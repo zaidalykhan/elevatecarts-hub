@@ -1,0 +1,179 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import { Coins, Package, Wallet, AlertTriangle, Search, Info } from 'lucide-react';
+import { sb } from '@/lib/supabase';
+import { useSession } from '@/lib/session';
+import { useGmv } from '@/lib/useGmv';
+import { PageHead } from '@/components/Shell';
+import { Card, Empty, Stat, Badge, Skeleton, RoasPill } from '@/components/ui';
+import { RangePicker } from '@/components/RangePicker';
+import { money, roas, cls } from '@/lib/format';
+import type { RangeKey } from '@/lib/dates';
+
+type Row = {
+  gid: string; title: string; image: string | null; price: number | null; minP: number | null; maxP: number | null;
+  stock: number | null; inGmv: string; cost: number | null;
+  revenue: number; spend: number; orders: number; roas: number;
+  breakEven: number | null; profit: number | null; margin: number | null;
+};
+
+/** Profit after product cost, TikTok fees/commission and ad spend. Units are estimated from revenue ÷ average price. */
+function calc(price: number | null, cost: number | null, fee: number, revenue: number, spend: number) {
+  if (!price || cost == null) return { breakEven: null, profit: null, margin: null };
+  const netUnit = price * (1 - fee) - cost;
+  const units = revenue / price;
+  const profit = revenue * (1 - fee) - units * cost - spend;
+  return { breakEven: netUnit > 0 ? price / netUnit : Infinity, profit, margin: revenue ? profit / revenue : null };
+}
+
+export default function ProfitPage({ params }: { params: { ws: string } }) {
+  const ws = params.ws;
+  const { workspaces, canEdit, toast, reload } = useSession();
+  const shop = workspaces.find((w) => w.id === ws);
+  const edit = canEdit(ws);
+  const [range, setRange] = useState<RangeKey>('30d');
+  const { data } = useGmv(ws, range, { enabled: !!shop?.advertiser_id });
+  const [cat, setCat] = useState<any[] | null>(null);
+  const [costs, setCosts] = useState<Record<string, number | null>>({});
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [feeDraft, setFeeDraft] = useState<string>('');
+  const [q, setQ] = useState('');
+  const [onlySelling, setOnlySelling] = useState(true);
+  const fee = (shop?.other_cost_pct ?? 8) / 100;
+
+  useEffect(() => {
+    Promise.all([
+      sb().from('hub_products').select('*').eq('workspace_id', ws),
+      sb().from('hub_product_costs').select('item_group_id, unit_cost').eq('workspace_id', ws),
+    ]).then(([p, c]) => {
+      setCat(p.data || []);
+      setCosts(Object.fromEntries((c.data || []).map((x) => [x.item_group_id, x.unit_cost])));
+    });
+  }, [ws]);
+  useEffect(() => { setFeeDraft(String(shop?.other_cost_pct ?? 8)); }, [shop?.other_cost_pct]);
+
+  const rows: Row[] = useMemo(() => {
+    const perf = Object.fromEntries((data?.report?.products || []).map((p) => [p.item_group_id, p]));
+    const ids = new Set<string>([...(cat || []).map((c) => c.item_group_id), ...Object.keys(perf)]);
+    return Array.from(ids).map((gid) => {
+      const c = (cat || []).find((x) => x.item_group_id === gid);
+      const p = perf[gid];
+      const minP = c?.min_price != null ? Number(c.min_price) : null, maxP = c?.max_price != null ? Number(c.max_price) : null;
+      const price = minP != null && maxP != null ? (minP + maxP) / 2 : minP ?? maxP;
+      const revenue = p?.revenue || 0, spend = p?.spend || 0;
+      const cost = costs[gid] ?? null;
+      return {
+        gid, title: c?.title || (p?.name && p.name !== gid ? p.name : 'Product ' + gid), image: c?.image_url || p?.image || null,
+        price, minP, maxP, stock: c?.quantity ?? null,
+        inGmv: c ? (c.status !== 'AVAILABLE' ? 'unavailable' : c.gmv_max_status === 'OCCUPIED' ? 'in' : 'out') : 'in',
+        cost, revenue, spend, orders: p?.orders || 0, roas: spend ? revenue / spend : 0,
+        ...calc(price, cost, fee, revenue, spend),
+      };
+    });
+  }, [cat, data, costs, fee]);
+
+  const list = useMemo(() => {
+    const ql = q.toLowerCase();
+    return rows
+      .filter((r) => !onlySelling || r.spend > 0 || r.revenue > 0)
+      .filter((r) => !ql || r.title.toLowerCase().includes(ql))
+      .sort((a, b) => b.spend - a.spend || b.revenue - a.revenue);
+  }, [rows, q, onlySelling]);
+
+  const totals = useMemo(() => {
+    const costed = rows.filter((r) => r.profit != null);
+    return {
+      revenue: rows.reduce((a, r) => a + r.revenue, 0), spend: rows.reduce((a, r) => a + r.spend, 0),
+      profit: costed.reduce((a, r) => a + (r.profit || 0), 0), costedRevenue: costed.reduce((a, r) => a + r.revenue, 0),
+      missing: rows.filter((r) => (r.spend > 0 || r.revenue > 0) && r.cost == null).length,
+      losing: costed.filter((r) => (r.profit || 0) < 0 && r.spend > 0).length,
+      notInGmv: rows.filter((r) => r.inGmv === 'out' && (r.stock ?? 0) > 0).length,
+    };
+  }, [rows]);
+
+  async function saveCost(gid: string) {
+    const v = draft[gid];
+    if (v === undefined) return;
+    const n = v.trim() === '' ? null : Number(v);
+    if (n !== null && (!isFinite(n) || n < 0)) { toast('Enter a cost like 4.50', true); return; }
+    const { error } = await sb().from('hub_product_costs').upsert({ workspace_id: ws, item_group_id: gid, unit_cost: n, updated_at: new Date().toISOString() });
+    if (error) { toast(error.message, true); return; }
+    setCosts((c) => ({ ...c, [gid]: n }));
+    setDraft((d) => { const x = { ...d }; delete x[gid]; return x; });
+  }
+  async function saveFee() {
+    const n = Number(feeDraft);
+    if (!isFinite(n) || n < 0 || n > 60) { toast('Use a percentage between 0 and 60', true); return; }
+    const { error } = await sb().from('hub_workspaces').update({ other_cost_pct: n }).eq('id', ws);
+    if (error) toast(error.message, true); else { toast('Saved'); reload(); }
+  }
+
+  const loading = cat === null || !data;
+  return (
+    <div className="page">
+      <PageHead kicker={shop?.name} title="Products & profit" sub="What each product actually makes after product cost, TikTok fees and ad spend.">
+        <RangePicker value={range} onChange={setRange} />
+      </PageHead>
+
+      <div className="grid g4">
+        <Stat night icon={Coins} label="Estimated profit" value={totals.costedRevenue ? money(totals.profit) : '—'}
+          foot={totals.costedRevenue ? `on ${money(totals.costedRevenue)} of revenue with costs entered` : 'Add unit costs below to see profit'} />
+        <Stat icon={Wallet} label="GMV Max revenue" value={money(totals.revenue)} foot={`${money(totals.spend)} ad spend · ${roas(totals.spend ? totals.revenue / totals.spend : 0)}`} />
+        <Stat icon={AlertTriangle} label="Losing money" value={String(totals.losing)} tone={totals.losing ? 'no' : undefined} foot="products below break-even ROAS" />
+        <Stat icon={Package} label="Not in GMV Max" value={String(totals.notInGmv)} foot="in stock, eligible, not in any campaign" />
+      </div>
+
+      <Card className="mt16" icon={Package} title="Products" sub={totals.missing ? `${totals.missing} selling products have no unit cost yet` : 'Break-even ROAS = the lowest ROAS where a sale still pays for itself'}
+        action={<div className="row" style={{ gap: 8 }}>
+          <div className="input-icon"><Search className="icon" /><input className="input" style={{ width: 220 }} placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={onlySelling} onChange={(e) => setOnlySelling(e.target.checked)} />Selling only</label>
+        </div>}>
+        {loading ? <div className="card-pad stack"><Skeleton h={44} /><Skeleton h={44} /><Skeleton h={44} /></div> : list.length === 0 ? (
+          <Empty icon={Package} title="No products yet">The product list syncs from TikTok every few hours. It appears here after the first sync.</Empty>
+        ) : (
+          <div className="table-wrap"><table className="t">
+            <thead><tr>
+              <th>Product</th><th className="num">Price</th><th className="num">Stock</th><th className="num">Unit cost</th>
+              <th className="num">Revenue</th><th className="num">Spend</th><th className="num">ROAS</th><th className="num">Break-even</th><th className="num">Est. profit</th>
+            </tr></thead>
+            <tbody>{list.map((r) => (
+              <tr key={r.gid}>
+                <td><div className="row" style={{ gap: 10, minWidth: 0 }}>
+                  {r.image ? <img src={r.image} alt="" width={36} height={36} style={{ borderRadius: 8, objectFit: 'cover', flex: 'none' }} /> : <span className="thumb-ph" />}
+                  <div style={{ minWidth: 0 }}>
+                    <div className="cell-main trunc" style={{ maxWidth: 320 }} title={r.title}>{r.title}</div>
+                    <div className="cell-sub">{r.inGmv === 'in' ? <Badge tone="ok" plain>In GMV Max</Badge> : r.inGmv === 'out' ? <Badge tone="warn" plain>Not in GMV Max</Badge> : <Badge plain>Not available for ads</Badge>}</div>
+                  </div>
+                </div></td>
+                <td className="num">{r.minP == null ? '—' : r.minP === r.maxP ? money(r.minP, { cents: true }) : `${money(r.minP, { cents: true })}–${money(r.maxP || 0, { cents: true })}`}</td>
+                <td className={cls('num', r.stock !== null && r.stock < 20 && 'down')}>{r.stock ?? '—'}</td>
+                <td className="num">{edit ? (
+                  <input className="input input-sm num" style={{ width: 84 }} inputMode="decimal" placeholder="$0.00"
+                    value={draft[r.gid] ?? (r.cost ?? '')} onChange={(e) => setDraft((d) => ({ ...d, [r.gid]: e.target.value }))}
+                    onBlur={() => saveCost(r.gid)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+                ) : r.cost != null ? money(r.cost, { cents: true }) : '—'}</td>
+                <td className="num">{money(r.revenue)}</td>
+                <td className="num">{money(r.spend)}</td>
+                <td className="num">{r.spend ? <RoasPill v={r.roas} target={r.breakEven && isFinite(r.breakEven) ? r.breakEven : 2} /> : '—'}</td>
+                <td className="num">{r.breakEven == null ? <span className="dim">—</span> : isFinite(r.breakEven) ? roas(r.breakEven) : <span className="down">Never</span>}</td>
+                <td className={cls('num', r.profit != null && (r.profit < 0 ? 'down' : 'up'))} style={{ fontWeight: 600 }}>{r.profit == null ? <span className="dim">—</span> : money(r.profit)}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </Card>
+
+      <Card className="mt16" icon={Info} title="How profit is worked out" pad>
+        <p className="small muted" style={{ marginTop: 0 }}>
+          Profit = GMV Max revenue minus TikTok fees and commissions, minus product cost for the units sold, minus ad spend. Units are estimated from revenue ÷ the product&apos;s average price, so discounts and bundles make it approximate.
+          Break-even ROAS = price ÷ (price after fees − unit cost). Below it, every sale from ads loses money.
+        </p>
+        <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+          <label className="small">TikTok fees + commission for this shop (%)</label>
+          <input className="input input-sm num" style={{ width: 72 }} value={feeDraft} onChange={(e) => setFeeDraft(e.target.value)} disabled={!edit} />
+          {edit && <button className="btn btn-sm" onClick={saveFee}>Save</button>}
+        </div>
+      </Card>
+    </div>
+  );
+}
