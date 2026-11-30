@@ -1,0 +1,41 @@
+import { gzipSync, gunzipSync } from 'zlib';
+import { sbAnon, SERVER_SECRET } from './supabase-server';
+import { accountToday, fullReport, type Conn } from './tiktok';
+import { resolveRange, type RangeKey } from './dates';
+import { packReport } from './reportPack';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export const SYNC_RANGES: RangeKey[] = ['today', 'yesterday', '7d', '14d', '30d', 'mtd'] as RangeKey[];
+/** How often the background sync refreshes each range. */
+export const REFRESH_MIN: Record<string, number> = { today: 15, '7d': 30, '14d': 60, '30d': 60, mtd: 60, yesterday: 180 };
+/** Saved data older than this is not shown; the page loads live instead. */
+export const SERVE_MAX_MIN = 6 * 60;
+
+export const encode = (o: unknown) => gzipSync(Buffer.from(JSON.stringify(o))).toString('base64');
+export const decode = (s: string) => JSON.parse(gunzipSync(Buffer.from(s, 'base64')).toString());
+
+/** Saved report for a shop and range, read as the signed-in user (RLS decides access). */
+export async function readCached(s: SupabaseClient, ws: string, range: string) {
+  const { data } = await s.from('hub_report_cache').select('payload, fetched_at').eq('workspace_id', ws).eq('range_key', range).maybeSingle();
+  if (!data?.payload || !data.fetched_at) return null;
+  const ageMin = (Date.now() - new Date(data.fetched_at).getTime()) / 60000;
+  if (ageMin > SERVE_MAX_MIN) return null;
+  try { return { report: decode(data.payload), fetchedAt: data.fetched_at as string, ageMin }; } catch { return null; }
+}
+
+/** Pull one shop/range from TikTok and save it. */
+export async function syncOne(conn: Conn, ws: string, range: RangeKey, deadline: number) {
+  const { tz, today } = await accountToday(conn);
+  const { start, end } = resolveRange(range, today);
+  const report = await fullReport(conn, start, end, tz, today, { deadline });
+  await saveCached(ws, range, report);
+  return report;
+}
+
+export async function saveCached(ws: string, range: string, report: any, error: string | null = null) {
+  const packed = report ? packReport(report) : null;
+  await sbAnon().rpc('hub_server_sync_put', {
+    p_secret: SERVER_SECRET, ws, rk: range, p_payload: packed ? encode(packed) : null,
+    p_start: report?.start || null, p_end: report?.end || null, p_error: error,
+  });
+}

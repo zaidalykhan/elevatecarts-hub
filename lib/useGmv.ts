@@ -1,4 +1,5 @@
 'use client';
+import { unpackReport } from './reportPack';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FullReport } from './tiktok';
 import type { Targets } from './brief';
@@ -23,6 +24,7 @@ export function useGmv(ws: string, range: RangeKey, opts: { views?: boolean; ena
     let full = false;
     // Headline numbers first (2 TikTok calls), the per-video detail right after.
     if (!m) fetch(`/api/gmv/report?ws=${ws}&range=${range}&lite=1${fresh ? '&fresh=1' : ''}`).then((x) => x.json()).then((j) => {
+      if (j?.report) j.report = unpackReport(j.report);
       if (my === gen.current && !full && j?.report) setData(j);
     }).catch(() => {});
     try {
@@ -33,6 +35,7 @@ export function useGmv(ws: string, range: RangeKey, opts: { views?: boolean; ena
       try { j = JSON.parse(txt); } catch { j = { error: r.status === 504 || /timed? ?out|error occurred/i.test(txt) ? 'TikTok is slow right now, so the video detail didn\'t finish loading. The headline numbers above are current. Try refresh in a minute.' : 'Could not load data' }; }
       if (my !== gen.current) return;
       if (!r.ok) throw new Error(j.error || 'Could not load data');
+      if (j.report) j.report = unpackReport(j.report);
       full = true;
       memo.set(key, { at: Date.now(), data: j });
       setData(j);

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { access, workspaceToken } from '@/lib/supabase-server';
 import { accountToday, fullReport } from '@/lib/tiktok';
 import { resolveRange, monthStart, type RangeKey } from '@/lib/dates';
+import { readCached, saveCached, SYNC_RANGES } from '@/lib/reportCache';
+import { packReport } from '@/lib/reportPack';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 90;
@@ -26,6 +28,17 @@ export async function GET(req: Request) {
   const hit = cache.get(key);
   if (!fresh && hit && Date.now() - hit.at < TTL) return NextResponse.json(hit.data);
 
+  // Standard ranges are kept fresh by the background sync: answer from saved data instantly.
+  const custom = !!(u.searchParams.get('start') && u.searchParams.get('end'));
+  const syncable = !custom && !views && SYNC_RANGES.includes(range);
+  if (syncable && !fresh) {
+    const saved = await readCached(s, ws, range);
+    if (saved) {
+      const { data: targets } = await s.from('hub_targets').select('*').eq('workspace_id', ws).eq('month', monthStart(saved.report.today)).maybeSingle();
+      return NextResponse.json({ report: saved.report, targets: targets || null, fetchedAt: saved.fetchedAt, partial: false, saved: true });
+    }
+  }
+
   try {
     const conn = await workspaceToken(ws);
     const { tz, today } = await accountToday(conn);
@@ -44,13 +57,16 @@ export async function GET(req: Request) {
       job,
       s.from('hub_targets').select('*').eq('workspace_id', ws).eq('month', monthStart(today)).maybeSingle(),
     ]);
-    const data = { report, targets: targetsRes.data || null, fetchedAt: new Date().toISOString(), partial: lite };
+    if (syncable && !lite) await saveCached(ws, range, report).catch(() => {});
+    const data = { report: packReport(report), targets: targetsRes.data || null, fetchedAt: new Date().toISOString(), partial: lite };
     cache.set(key, { at: Date.now(), data });
     return NextResponse.json(data);
   } catch (e: any) {
     console.error('[report]', ws, e?.message, e?.cause?.code || '');
     // TikTok hiccup: show the last good numbers rather than an error screen.
     if (hit) return NextResponse.json({ ...(hit.data as object), stale: true, staleReason: e.message });
+    const saved = syncable ? await readCached(s, ws, range).catch(() => null) : null;
+    if (saved) return NextResponse.json({ report: saved.report, targets: null, fetchedAt: saved.fetchedAt, partial: false, saved: true, stale: true, staleReason: e.message });
     return NextResponse.json({ error: e.message || 'Could not load TikTok data' }, { status: 502 });
   }
 }
