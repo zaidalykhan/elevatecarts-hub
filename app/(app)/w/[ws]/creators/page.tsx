@@ -1,14 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Upload, Search, LayoutGrid, List, Download, ExternalLink, Users, Zap, DollarSign, PieChart, UserPlus } from 'lucide-react';
+import { RefreshCw, Plus, Upload, Search, LayoutGrid, List, Download, ExternalLink, Users, Zap, DollarSign, PieChart, UserPlus } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead, CreatorTabs } from '@/components/Shell';
 import { Card, Empty, Stat, Avatar, Badge, Drawer, DrawerHero, Modal, Skeleton, useLocal } from '@/components/ui';
 import { FormModal, parseTable, type FieldDef } from '@/components/Form';
 import { STAGES, stageLabel, RETAINER_STATUS, SAMPLE_STATUS, label } from '@/lib/constants';
-import { money, compact, cls } from '@/lib/format';
+import { money, compact, cls, ago } from '@/lib/format';
 import { fmtDate } from '@/lib/dates';
 import { useGmv } from '@/lib/useGmv';
 
@@ -30,6 +30,12 @@ const FIELDS: FieldDef[] = [
   { k: 'notes', label: 'Notes', type: 'textarea' },
 ];
 
+/** GMV Max gives display names (often with emoji), not @handles: only real handles get an @. */
+const who = (c: any) => (c.source === 'gmv_max' && c.handle === c.tiktok_name ? c.handle : '@' + c.handle);
+const adRoas = (c: any) => (Number(c.ads_spend_30d) > 0 ? Number(c.ads_revenue_30d) / Number(c.ads_spend_30d) : null);
+const profileUrl = (c: any) => (c.source === 'gmv_max' && c.handle === c.tiktok_name
+  ? `https://www.tiktok.com/search/user?q=${encodeURIComponent(c.handle)}` : `https://www.tiktok.com/@${c.handle}`);
+
 export default function CreatorsPage({ params }: { params: { ws: string } }) {
   const ws = params.ws;
   const { canEdit, toast, workspaces } = useSession();
@@ -44,7 +50,15 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
-  const load = () => sb().from('hub_creators').select('*').eq('workspace_id', ws).order('gmv', { ascending: false }).then(({ data }) => setRows(data || []));
+  const load = () => sb().from('hub_creators').select('*').eq('workspace_id', ws).order('ads_revenue_30d', { ascending: false }).order('gmv', { ascending: false }).then(({ data }) => setRows(data || []));
+  const [syncing, setSyncing] = useState(false);
+  async function syncNow() {
+    setSyncing(true);
+    const r = await fetch(`/api/creators/sync?ws=${ws}`, { method: 'POST' }).then((x) => x.json()).catch(() => ({ error: 'Sync failed' }));
+    setSyncing(false);
+    if (r.error) toast(r.error, true); else { toast(r.added ? `${r.added} new creators added from GMV Max` : 'Up to date: no new sellers in GMV Max'); load(); }
+  }
+  const lastSync = useMemo(() => (rows || []).reduce((a: string | null, c: any) => (c.ads_synced_at && (!a || c.ads_synced_at > a) ? c.ads_synced_at : a), null), [rows]);
   useEffect(() => { load(); }, [ws]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useMemo(() => {
@@ -86,10 +100,11 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
   return (
     <div className="page">
       <CreatorTabs ws={ws} />
-      <PageHead title="Creator pipeline" sub="Every creator from first message to retainer, with who owns them.">
+      <PageHead title="Creator pipeline" sub={<>Every creator from first message to retainer, with who owns them. Creators who sell through GMV Max are added automatically{lastSync ? <> · updated {ago(lastSync)}</> : null}.</>}>
         <div className="input-icon"><Search className="icon" /><input className="input" style={{ width: 210 }} placeholder="Search handle, tag, owner" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="seg"><button className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')} aria-label="Board"><LayoutGrid className="icon" /></button><button className={mode === 'table' ? 'on' : ''} onClick={() => setMode('table')} aria-label="Table"><List className="icon" /></button></div>
         <button className="btn" onClick={exportCsv} disabled={!rows?.length}><Download className="icon" />CSV</button>
+        {edit && shop?.advertiser_id && <button className="btn" onClick={syncNow} disabled={syncing}><RefreshCw className={cls('icon', syncing && 'spin')} />{syncing ? 'Syncing…' : 'Sync from GMV Max'}</button>}
         {edit && <button className="btn" onClick={() => setImporting(true)}><Upload className="icon" />Import</button>}
         {edit && <button className="btn btn-primary" onClick={() => setForm({ stage: 'prospect' })}><Plus className="icon" />Add creator</button>}
       </PageHead>
@@ -103,7 +118,7 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
 
       <div className="mt16">
         {!rows ? <Skeleton h={320} /> : rows.length === 0 ? (
-          <Card><Empty icon={UserPlus} title="No creators yet" action={edit ? <div className="row" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => setImporting(true)}>Import from a sheet or GMV Max</button><button className="btn btn-primary" onClick={() => setForm({ stage: 'prospect' })}>Add creator</button></div> : null}>Paste your Google Sheet, pull creators straight from GMV Max, or add them one by one.</Empty></Card>
+          <Card><Empty icon={UserPlus} title="No creators yet" action={edit ? <div className="row" style={{ justifyContent: 'center' }}>{shop?.advertiser_id && <button className="btn btn-primary" onClick={syncNow} disabled={syncing}>{syncing ? 'Syncing…' : 'Add sellers from GMV Max'}</button>}<button className="btn" onClick={() => setImporting(true)}>Import a sheet</button><button className="btn" onClick={() => setForm({ stage: 'prospect' })}>Add creator</button></div> : null}>Creators whose videos sell through GMV Max are added automatically every 30 minutes. You can also paste your Google Sheet or add creators one by one.</Empty></Card>
         ) : mode === 'board' ? (
           <div className="board">
             {STAGES.map((s) => {
@@ -116,7 +131,7 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
                   <div className="col-body">
                     {col.slice(0, 60).map((c) => (
                       <div key={c.id} className="kcard" draggable={edit} onDragStart={() => setDrag(c.id)} onClick={() => setOpen(c)}>
-                        <div className="row" style={{ gap: 10 }}><Avatar name={c.handle} size={30} /><div className="grow" style={{ minWidth: 0 }}><div className="trunc" style={{ fontWeight: 700 }}>@{c.handle}</div><div className="small dim">{c.followers ? compact(c.followers) + ' followers' : 'followers unknown'}</div></div></div>
+                        <div className="row" style={{ gap: 10 }}><Avatar name={c.handle} src={c.avatar_url} size={30} /><div className="grow" style={{ minWidth: 0 }}><div className="trunc" style={{ fontWeight: 700 }}>{who(c)}</div><div className="small dim">{Number(c.ads_revenue_30d) > 0 ? `${money(c.ads_revenue_30d)} ad sales · 30d` : c.followers ? compact(c.followers) + ' followers' : 'followers unknown'}</div></div></div>
                         <div className="row between mt8" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}><span className="small dim">{c.owner_name || 'No owner'}</span>{Number(c.gmv) > 0 ? <span className="metric-pill ok">{money(c.gmv)}</span> : <span className="metric-pill none">$0</span>}</div>
                       </div>
                     ))}
@@ -129,17 +144,18 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
         ) : (
           <Card>
             <div className="table-wrap"><table className="t">
-              <thead><tr><th>Creator</th><th>Stage</th><th>Owner</th><th className="num">Followers</th><th className="num">GMV</th><th className="num">Videos</th><th className="num">Commission</th><th>Last contact</th></tr></thead>
+              <thead><tr><th>Creator</th><th>Stage</th><th className="hide-md">Owner</th><th className="num" title="GMV Max sales from their videos, last 30 days">Ad sales 30d</th><th className="num">Ad ROAS</th><th className="num hide-lg">Followers</th><th className="num hide-md">GMV</th><th className="num hide-lg">Commission</th><th className="hide-lg">Last contact</th></tr></thead>
               <tbody>{list.map((c) => (
                 <tr key={c.id} className="clickable" onClick={() => setOpen(c)}>
-                  <td><div className="row" style={{ gap: 10 }}><Avatar name={c.handle} /><div><div className="cell-main">@{c.handle}</div><div className="cell-sub">{c.name}</div></div></div></td>
+                  <td><div className="row" style={{ gap: 10 }}><Avatar name={c.handle} src={c.avatar_url} /><div style={{ minWidth: 0 }}><div className="cell-main trunc" style={{ maxWidth: 220 }}>{who(c)}</div><div className="cell-sub">{c.name || (c.source === 'gmv_max' ? 'Added from GMV Max' : '')}</div></div></div></td>
                   <td><Badge tone={c.stage === 'retainer' ? 'accent' : c.stage === 'active' ? 'ok' : c.stage === 'dropped' ? 'no' : undefined}>{stageLabel(c.stage)}</Badge></td>
-                  <td>{c.owner_name || <span className="dim">—</span>}</td>
-                  <td className="num">{c.followers ? compact(c.followers) : '—'}</td>
-                  <td className="num">{money(c.gmv)}</td>
-                  <td className="num">{c.videos}</td>
-                  <td className="num">{c.commission_rate ? c.commission_rate + '%' : '—'}</td>
-                  <td>{fmtDate(c.last_contact) || <span className="dim">—</span>}</td>
+                  <td className="hide-md">{c.owner_name || <span className="dim">—</span>}</td>
+                  <td className="num">{Number(c.ads_revenue_30d) > 0 ? money(c.ads_revenue_30d) : <span className="dim">—</span>}{Number(c.ads_orders_30d) > 0 && <div className="cell-sub">{c.ads_orders_30d} orders · {c.ads_videos_30d} videos</div>}</td>
+                  <td className="num">{adRoas(c) == null ? <span className="dim">—</span> : <span className={cls(adRoas(c)! < 1.5 && 'down')}>{adRoas(c)!.toFixed(2)}x</span>}</td>
+                  <td className="num hide-lg">{c.followers ? compact(c.followers) : '—'}</td>
+                  <td className="num hide-md">{money(c.gmv)}</td>
+                  <td className="num hide-lg">{c.commission_rate ? c.commission_rate + '%' : '—'}</td>
+                  <td className="hide-lg">{fmtDate(c.last_contact) || <span className="dim">—</span>}</td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -167,13 +183,20 @@ function CreatorDrawer({ ws, c, edit, onClose, onEdit }: { ws: string; c: any; e
   const retainerCost = (rel?.retainers || []).filter((r) => r.status !== 'cancelled').reduce((a, r) => a + Number(r.fee || 0), 0);
   return (
     <Drawer onClose={onClose}>
-      <DrawerHero title={'@' + c.handle} sub={`${c.name ? c.name + ' · ' : ''}${stageLabel(c.stage)}`} avatar={<Avatar name={c.handle} size={52} ring />}
+      <DrawerHero title={who(c)} sub={`${c.name ? c.name + ' · ' : ''}${stageLabel(c.stage)}${c.source === 'gmv_max' ? ' · added from GMV Max' : ''}`} avatar={<Avatar name={c.handle} src={c.avatar_url} size={52} ring />}
         actions={<>{edit && <button className="btn btn-sm" onClick={onEdit}>Edit</button>}<button className="btn btn-sm" onClick={onClose}>Close</button></>}>
         <div className="mini-stats">
           <div><div className="l">GMV</div><div className="v">{money(c.gmv)}</div></div>
           <div><div className="l">Spent on them</div><div className="v">{money(sampleCost + retainerCost)}</div></div>
           <div><div className="l">Return</div><div className="v">{sampleCost + retainerCost ? (Number(c.gmv) / (sampleCost + retainerCost)).toFixed(1) + 'x' : '—'}</div></div>
         </div>
+        {(Number(c.ads_revenue_30d) > 0 || Number(c.ads_spend_30d) > 0) && (
+          <div className="mini-stats" style={{ marginTop: 10 }}>
+            <div><div className="l">Ad sales · 30d</div><div className="v">{money(c.ads_revenue_30d)}</div></div>
+            <div><div className="l">Ad spend · 30d</div><div className="v">{money(c.ads_spend_30d)}</div></div>
+            <div><div className="l">Ad ROAS</div><div className="v">{adRoas(c) == null ? '—' : adRoas(c)!.toFixed(2) + 'x'}</div></div>
+          </div>
+        )}
       </DrawerHero>
       <div className="drawer-body">
         <div className="kv">
@@ -197,7 +220,7 @@ function CreatorDrawer({ ws, c, edit, onClose, onEdit }: { ws: string; c: any; e
           ))}
         </Card>
         <div className="row wrap">
-          <a className="btn" href={`https://www.tiktok.com/@${c.handle}`} target="_blank" rel="noreferrer">TikTok profile<ExternalLink className="icon" /></a>
+          <a className="btn" href={profileUrl(c)} target="_blank" rel="noreferrer">{c.source === 'gmv_max' && c.handle === c.tiktok_name ? 'Find on TikTok' : 'TikTok profile'}<ExternalLink className="icon" /></a>
           <Link className="btn" href={`/w/${ws}/gmv`}>Find in GMV Max</Link>
         </div>
       </div>

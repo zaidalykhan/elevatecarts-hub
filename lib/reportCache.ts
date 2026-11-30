@@ -2,6 +2,7 @@ import { gzipSync, gunzipSync } from 'zlib';
 import { sbAnon, SERVER_SECRET } from './supabase-server';
 import { accountToday, fullReport, type Conn } from './tiktok';
 import { resolveRange, type RangeKey } from './dates';
+import { syncCreators } from './creatorSync';
 import { packReport } from './reportPack';
 import { importChangelog } from './changelog';
 import { syncCatalog } from './catalog';
@@ -42,6 +43,8 @@ export async function syncOne(conn: Conn, ws: string, range: RangeKey | 'changel
   const { start, end } = resolveRange(range, today);
   const report = await fullReport(conn, start, end, tz, today, { deadline });
   await saveCached(ws, range, report);
+  // The 30-day report also keeps the Creators page filled (new sellers added, 30-day ad numbers refreshed).
+  if (range === '30d') await syncCreators(ws, report).catch((e) => console.error('[creators sync]', ws, e?.message));
   return report;
 }
 
