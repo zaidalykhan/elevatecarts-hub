@@ -19,7 +19,7 @@ type Row = {
 };
 
 /**
- * Profit after product cost, TikTok fees/commission, shipping and ad spend.
+ * Profit after product cost, TikTok fees, creator commissions, shipping and ad spend.
  * With a cost ratio (cost as a share of selling price, weighted across pack sizes) product cost = revenue × ratio.
  * Without one, units are estimated from revenue ÷ average price.
  */
@@ -49,9 +49,13 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [feeDraft, setFeeDraft] = useState<string>('');
   const [shipDraft, setShipDraft] = useState<string>('');
+  const [commDraft, setCommDraft] = useState<string>('');
   const [q, setQ] = useState('');
   const [onlySelling, setOnlySelling] = useState(true);
-  const fee = (shop?.other_cost_pct ?? 8) / 100;
+  const tiktokFee = (shop?.other_cost_pct ?? 8) / 100;
+  // Creator commission is the biggest cost after product cost; leaving it out made every product look profitable.
+  const commission = (shop?.commission_pct ?? 15) / 100;
+  const fee = tiktokFee + commission;
   const ship = Number(shop?.shipping_per_order ?? 0);
 
   useEffect(() => {
@@ -63,7 +67,7 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
       setCosts(Object.fromEntries((c.data || []).map((x) => [x.item_group_id, x])));
     });
   }, [ws]);
-  useEffect(() => { setFeeDraft(String(shop?.other_cost_pct ?? 8)); setShipDraft(String(shop?.shipping_per_order ?? 0)); }, [shop?.other_cost_pct, shop?.shipping_per_order]);
+  useEffect(() => { setFeeDraft(String(shop?.other_cost_pct ?? 8)); setShipDraft(String(shop?.shipping_per_order ?? 0)); setCommDraft(String(shop?.commission_pct ?? 15)); }, [shop?.other_cost_pct, shop?.shipping_per_order, shop?.commission_pct]);
 
   const rows: Row[] = useMemo(() => {
     const perf = Object.fromEntries((data?.report?.products || []).map((p) => [p.item_group_id, p]));
@@ -118,10 +122,11 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
     setDraft((d) => { const x = { ...d }; delete x[gid]; return x; });
   }
   async function saveFee() {
-    const n = Number(feeDraft), sh = Number(shipDraft);
+    const n = Number(feeDraft), sh = Number(shipDraft), cm = Number(commDraft);
     if (!isFinite(n) || n < 0 || n > 60) { toast('Use a percentage between 0 and 60', true); return; }
+    if (!isFinite(cm) || cm < 0 || cm > 60) { toast('Commission must be between 0 and 60%', true); return; }
     if (!isFinite(sh) || sh < 0) { toast('Shipping must be a number like 3.75', true); return; }
-    const { error } = await sb().from('hub_workspaces').update({ other_cost_pct: n, shipping_per_order: sh }).eq('id', ws);
+    const { error } = await sb().from('hub_workspaces').update({ other_cost_pct: n, shipping_per_order: sh, commission_pct: cm }).eq('id', ws);
     if (error) toast(error.message, true); else { toast('Saved'); reload(); }
   }
 
@@ -129,13 +134,13 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
   return (
     <div className="page">
       <ProfitTabs ws={ws} />
-      <PageHead kicker={shop?.name} title="Products & profit" sub="What each product actually makes after product cost, TikTok fees and ad spend.">
+      <PageHead title="Products & profit" sub="What each product actually makes after product cost, TikTok fees and ad spend.">
         <RangePicker value={range} onChange={setRange} />
       </PageHead>
 
       <div className="grid g4">
         <Stat night icon={Coins} label="Estimated profit" value={totals.costedRevenue ? money(totals.profit) : '—'}
-          foot={totals.costedRevenue ? `on ${money(totals.costedRevenue)} of revenue with costs entered` : 'Add unit costs below to see profit'} />
+          foot={totals.costedRevenue ? `on ${money(totals.costedRevenue)} of revenue · before refunds, retainers and fixed costs` : 'Add unit costs below to see profit'} />
         <Stat icon={Wallet} label="GMV Max revenue" value={money(totals.revenue)} foot={`${money(totals.spend)} ad spend · ${roas(totals.spend ? totals.revenue / totals.spend : 0)}`} />
         <Stat icon={AlertTriangle} label="Losing money" value={String(totals.losing)} tone={totals.losing ? 'no' : undefined} foot="products below break-even ROAS" />
         <Stat icon={Package} label="Not in GMV Max" value={String(totals.notInGmv)} foot="in stock, eligible, not in any campaign" />
@@ -184,13 +189,15 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
 
       <Card className="mt16" icon={Info} title="How profit is worked out" pad>
         <p className="small muted" style={{ marginTop: 0 }}>
-          Profit = GMV Max revenue minus TikTok fees and commissions, product cost, shipping per order and ad spend.
+          Profit = GMV Max revenue minus TikTok fees, creator commissions, product cost, shipping per order and ad spend. It doesn&apos;t include refunds, retainers or fixed costs, so treat it as the best case.
           Costs imported from Euka are averaged across pack sizes by units sold, so product cost tracks revenue accurately even when 1x, 3x and 6x packs sell at different prices. A cost typed here is used as a single unit cost instead.
           Break-even ROAS is the lowest ROAS where a sale from ads still pays for itself. Below it, every ad sale loses money.
         </p>
-        <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-          <label className="small">TikTok fees + commission for this shop (%)</label>
+        <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+          <label className="small">TikTok fees (%)</label>
           <input className="input input-sm num" style={{ width: 72 }} value={feeDraft} onChange={(e) => setFeeDraft(e.target.value)} disabled={!edit} />
+          <label className="small" style={{ marginLeft: 12 }} title="Average creator commission as a share of GMV Max sales. 15% if not set.">Creator commission (%)</label>
+          <input className="input input-sm num" style={{ width: 72 }} value={commDraft} onChange={(e) => setCommDraft(e.target.value)} disabled={!edit} />
           <label className="small" style={{ marginLeft: 12 }}>Shipping per order ($)</label>
           <input className="input input-sm num" style={{ width: 72 }} value={shipDraft} onChange={(e) => setShipDraft(e.target.value)} disabled={!edit} />
           {edit && <button className="btn btn-sm" onClick={saveFee}>Save</button>}

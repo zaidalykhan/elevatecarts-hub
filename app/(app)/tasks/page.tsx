@@ -31,18 +31,18 @@ export default function MyTasks() {
 
   return (
     <div className="page">
-      <PageHead kicker="Tasks" title="Everything on the team's plate" sub="Open tasks across every shop. Daily checklists live inside each shop.">
+      <PageHead title="Everything on the team's plate" sub="Open tasks across every shop. Daily checklists live inside each shop.">
         <select className="select" style={{ width: 180 }} value={who} onChange={(e) => setWho(e.target.value)}>
           <option value="me">Assigned to me</option><option value="all">Everyone</option><option value="none">Unassigned</option>
           {names.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
         <button className="btn btn-primary" onClick={() => setForm({ priority: 'normal', status: 'todo', assignee_name: profile?.name || '' })}><Plus className="icon" />Add task</button>
       </PageHead>
-      <div className="grid g3">
+      {rows && rows.length > 0 && <div className="grid g3">
         <Stat label="Open" value={list.length} foot="in this view" />
         <Stat label="Overdue" value={list.filter((x) => x.due_date && x.due_date < t).length} tone={list.some((x) => x.due_date && x.due_date < t) ? 'no' : undefined} foot="past their due date" />
         <Stat label="Due today" value={list.filter((x) => x.due_date === t).length} foot="US Eastern date" />
-      </div>
+      </div>}
       <Card className="mt16">{!rows ? <div className="card-pad"><Skeleton h={160} /></div> : <TaskList tasks={list} edit onChange={load} showShop shopNames={shopNames} />}</Card>
       {form && <FormModal title="Add task" fields={TASK_FIELDS([{ v: '', l: 'Agency (no shop)' }, ...workspaces.map((w) => ({ v: w.id, l: w.name }))])} initial={form} onClose={() => setForm(null)} onSubmit={add} />}
     </div>

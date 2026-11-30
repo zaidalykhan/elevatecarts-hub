@@ -86,7 +86,7 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
   return (
     <div className="page">
       <CreatorTabs ws={ws} />
-      <PageHead kicker="Creators" title="Creator pipeline" sub="Every creator from first message to retainer, with who owns them.">
+      <PageHead title="Creator pipeline" sub="Every creator from first message to retainer, with who owns them.">
         <div className="input-icon"><Search className="icon" /><input className="input" style={{ width: 210 }} placeholder="Search handle, tag, owner" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="seg"><button className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')} aria-label="Board"><LayoutGrid className="icon" /></button><button className={mode === 'table' ? 'on' : ''} onClick={() => setMode('table')} aria-label="Table"><List className="icon" /></button></div>
         <button className="btn" onClick={exportCsv} disabled={!rows?.length}><Download className="icon" />CSV</button>
@@ -94,12 +94,12 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
         {edit && <button className="btn btn-primary" onClick={() => setForm({ stage: 'prospect' })}><Plus className="icon" />Add creator</button>}
       </PageHead>
 
-      <div className="grid g4">
+      {rows && rows.length > 0 && <div className="grid g4">
         <Stat night icon={Users} label="Creators" value={stats.total} foot="in this shop's pipeline" />
         <Stat icon={Zap} label="Selling now" value={stats.active} foot="active or on retainer" />
         <Stat icon={DollarSign} label="Creator GMV" value={money(stats.gmv)} foot="as recorded here" />
         <Stat icon={PieChart} label="Top creator share" value={stats.topShare ? stats.topShare.toFixed(0) + '%' : '—'} tone={stats.topShare > 40 ? 'no' : undefined} foot={stats.top ? `@${stats.top.handle}${stats.topShare > 40 ? ' · concentration risk' : ''}` : ''} />
-      </div>
+      </div>}
 
       <div className="mt16">
         {!rows ? <Skeleton h={320} /> : rows.length === 0 ? (

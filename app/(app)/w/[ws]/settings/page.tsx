@@ -92,8 +92,8 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
   const daily = tg.gmv_goal ? Number(tg.gmv_goal) / 30 : 0;
 
   return (
-    <div className="page" style={{ maxWidth: 980 }}>
-      <PageHead kicker="Shop settings" title={shop.name} />
+    <div className="page narrow">
+      <PageHead title={shop.name} />
       <div className="stack">
         <Card icon={Target} title="Monthly targets" sub="The brief, pacing bars and shop health all measure against these" pad>
           <div className="row" style={{ marginBottom: 16 }}>

@@ -35,6 +35,9 @@ export async function GET(req: Request) {
     const saved = await readCached(s, ws, range);
     if (saved) {
       const { data: targets } = await s.from('hub_targets').select('*').eq('workspace_id', ws).eq('month', monthStart(saved.report.today)).maybeSingle();
+      // The quick ("lite") request only needs headline numbers: skip the per-video rows so it lands in a second;
+      // the full request that follows brings the videos.
+      if (lite) return NextResponse.json({ report: { ...saved.report, creatives: [] }, targets: targets || null, fetchedAt: saved.fetchedAt, partial: true, saved: true });
       return NextResponse.json({ report: saved.report, targets: targets || null, fetchedAt: saved.fetchedAt, partial: false, saved: true });
     }
   }

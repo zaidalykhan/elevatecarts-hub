@@ -80,7 +80,7 @@ export default function PlPage({ params }: { params: { ws: string } }) {
     return (
       <div className="page">
       <ProfitTabs ws={ws} />
-        <PageHead kicker={shop?.name} title="P&L" sub="Profit and loss from real TikTok Shop orders and settlements." />
+        <PageHead title="P&L" sub="Profit and loss from real TikTok Shop orders and settlements." />
         <Card pad>{TTS_LIVE ? (
           <Empty icon={ShoppingBag} title="Connect TikTok Shop first" action={<Link className="btn btn-primary" href={`/w/${ws}/settings#tiktok-shop`}>Go to Shop settings</Link>}>
             The P&L reads orders, TikTok fees, creator commissions and payouts straight from TikTok Shop. The shop owner authorizes it once from their main Seller Center account.
@@ -118,7 +118,7 @@ export default function PlPage({ params }: { params: { ws: string } }) {
   return (
     <div className="page">
       <ProfitTabs ws={ws} />
-      <PageHead kicker={shop?.name} title="P&L" sub={`Real orders and TikTok settlements, ${fmtDate(start)} to ${fmtDate(end, true)}`}>
+      <PageHead title="P&L" sub={`Real orders and TikTok settlements, ${fmtDate(start)} to ${fmtDate(end, true)}`}>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <div className="seg">
             {(['mtd', 'last_month', '7d', '30d'] as Period[]).map((p) => (

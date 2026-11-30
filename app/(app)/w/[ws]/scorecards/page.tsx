@@ -78,7 +78,7 @@ export default function Scorecards({ params }: { params: { ws: string } }) {
   return (
     <div className="page">
       <CreatorTabs ws={ws} />
-      <PageHead kicker="Creators" title="Creator" highlight="scorecards" sub="Who sells, who delivers on time, and who's worth a retainer. Built from samples, retainers and GMV Max.">
+      <PageHead title="Creator" highlight="scorecards" sub="Who sells, who delivers on time, and who's worth a retainer. Built from samples, retainers and GMV Max.">
         <div className="input-icon"><Search className="icon" /><input className="input" style={{ width: 220 }} placeholder="Search creator or owner" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </PageHead>
 

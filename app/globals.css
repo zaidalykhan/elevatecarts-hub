@@ -109,7 +109,7 @@ p { margin: 0; }
 .page { position: relative; z-index: 1; padding: 30px 28px 48px; max-width: 1360px; width: 100%; margin: 0 auto; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 24px; flex-wrap: wrap; }
 .kicker { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; background: #fff; border: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 14px; box-shadow: 0 1px 2px rgba(16,16,24,.04); }
-.kicker::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.kicker::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); } /* neutral: a red glowing dot read like an alert */
 .page-title { font-size: 34px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.08; }
 .page-sub { color: var(--text-muted); margin-top: 8px; font-size: 15px; max-width: 680px; }
 .mobile-bar { display: none; }
@@ -512,3 +512,15 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
   .stats-m2 .chip-icon { display: none; }
   .hide-sm { display: none; }
 }
+
+/* Sidebar: agency links as one icon row inside a shop; tighter rows on shorter screens */
+.agency-mini { display: flex; gap: 6px; margin: 6px 12px 2px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-alt); }
+.agency-mini-link { flex: 1; display: grid; place-items: center; height: 32px; border-radius: 9px; color: var(--text-dim); transition: background .15s, color .15s; }
+.agency-mini-link:hover { background: #fff; color: var(--text); }
+.agency-mini-link.active { background: #fff; color: var(--accent); box-shadow: 0 1px 2px rgba(16,16,24,.08); }
+.agency-mini-link .icon { width: 17px; height: 17px; }
+@media (max-height: 920px) { .nav-link { padding: 6px 12px; } .side-section { padding-top: 11px; padding-bottom: 4px; } }
+
+/* Form pages keep a readable width but start at the same left edge as every other page */
+.page.narrow > * { max-width: 980px; }
+.page.narrow.narrow-sm > * { max-width: 720px; }

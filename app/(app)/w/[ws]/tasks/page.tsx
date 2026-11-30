@@ -80,7 +80,7 @@ export default function TasksPage({ params }: { params: { ws: string } }) {
     return (
       <div className="page">
       <WorkTabs ws={ws} />
-        <PageHead kicker="Updates" title="What the team is working on" />
+        <PageHead title="What the team is working on" />
         <Card>{!tasks ? <div className="card-pad"><Skeleton h={120} /></div> : <TaskList tasks={tasks} edit={false} onChange={load} />}</Card>
       </div>
     );
@@ -89,7 +89,7 @@ export default function TasksPage({ params }: { params: { ws: string } }) {
   return (
     <div className="page">
       <WorkTabs ws={ws} />
-      <PageHead kicker="Tasks & SOPs" title="Team work for this shop" sub="Daily checklists reset every day. Weekly ones reset on Monday.">
+      <PageHead title="Team work for this shop" sub="Daily checklists reset every day. Weekly ones reset on Monday.">
         {edit && <button className="btn" onClick={() => setSopForm({ cadence: 'daily', scope: 'shop' })}><BookOpen className="icon" />New checklist</button>}
         {edit && <button className="btn btn-primary" onClick={() => setForm({ priority: 'normal', status: 'todo' })}><Plus className="icon" />Add task</button>}
       </PageHead>

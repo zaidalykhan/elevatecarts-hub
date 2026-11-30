@@ -38,7 +38,7 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
-      <PageHead kicker="Decision log" title="Every change, and what it did" sub="Each GMV Max change is re-checked 3 and 7 days later against the same number of days before it.">
+      <PageHead title="Every change, and what it did" sub="Each GMV Max change is re-checked 3 and 7 days later against the same number of days before it.">
         {edit && <button className="btn btn-primary" onClick={() => setNote(true)}><NotebookPen className="icon" />Log a manual change</button>}
       </PageHead>
 
@@ -63,7 +63,6 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
                 <div className="row wrap" style={{ gap: 8 }}>
                   <span className="brief-title">{d.action === 'tiktok_change' && d.reason ? decisionReason(d.reason) : actionLabel(d.action)}</span>
                   {d.entity_name && <span className="muted trunc" style={{ maxWidth: 420 }}>{d.entity_name}</span>}
-                  {d.source === 'tiktok' && <Badge tone="info" plain>From TikTok</Badge>}
                 </div>
                 <div className="brief-detail">
                   {new Date(d.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · <span title={decisionBy(d.created_by_name).title}>{decisionBy(d.created_by_name).text}</span>

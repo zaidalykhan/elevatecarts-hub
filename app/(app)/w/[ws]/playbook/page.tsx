@@ -51,7 +51,7 @@ export default function PlaybookPage({ params }: { params: { ws: string } }) {
   if (items && items.length === 0) {
     return (
       <div className="page">
-        <PageHead kicker="Growth playbook" title={shop.name} highlight="playbook" sub="The same five-phase path every ElevateCarts brand goes through, from kickoff to scaling." />
+        <PageHead title={shop.name} highlight="playbook" sub="The same five-phase path every ElevateCarts brand goes through, from kickoff to scaling." />
         <div className="grid split">
           <Card night pad>
             <div className="row" style={{ gap: 14, alignItems: 'flex-start' }}>

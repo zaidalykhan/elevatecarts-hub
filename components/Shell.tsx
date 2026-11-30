@@ -121,9 +121,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {agencyNav.length > 0 && <div className="side-section">Agency</div>}
-        {agencyNav.map((n) => (
-          <Link key={n.href} href={n.href} className={cls('nav-link', isActive(n.href, n.exact) && 'active')}><n.icon className="icon" />{n.label}</Link>
+        {/* Inside a shop the agency links shrink to one row of icons, so the shop's own pages fit without scrolling. */}
+        {agencyNav.length > 0 && (wsId ? (
+          <div className="agency-mini">
+            {agencyNav.map((n) => (
+              <Link key={n.href} href={n.href} title={n.label} aria-label={n.label} className={cls('agency-mini-link', isActive(n.href, n.exact) && 'active')}><n.icon className="icon" /></Link>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="side-section">Agency</div>
+            {agencyNav.map((n) => (
+              <Link key={n.href} href={n.href} className={cls('nav-link', isActive(n.href, n.exact) && 'active')}><n.icon className="icon" />{n.label}</Link>
+            ))}
+          </>
         ))}
 
         {shopNav.map((n: any, i: number) => (

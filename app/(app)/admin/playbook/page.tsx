@@ -38,7 +38,7 @@ export default function PlaybookTemplate() {
 
   return (
     <div className="page">
-      <PageHead kicker="Admin" title="Playbook" highlight="template" sub="New shops start from this. Changing it doesn't touch shops that already started their playbook.">
+      <PageHead title="Playbook" highlight="template" sub="New shops start from this. Changing it doesn't touch shops that already started their playbook.">
         <Link href="/admin" className="btn"><ArrowLeft className="icon" />Admin</Link>
         <button className="btn btn-primary" onClick={() => setForm({ phase: '1', client_visible: true, day_offset: 0, duration_days: 1 })}><Plus className="icon" />Add step</button>
       </PageHead>

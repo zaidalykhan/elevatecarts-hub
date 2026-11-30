@@ -47,7 +47,7 @@ export default function ReportPage({ params }: { params: { ws: string } }) {
   const d = sel?.data;
   return (
     <div className="page">
-      <PageHead kicker="Weekly report" title={shop?.name || 'Weekly report'} sub={d ? `${fmtDate(d.week_start, true)} to ${fmtDate(d.week_end, true)} · built automatically every Monday` : 'Built automatically every Monday, or on demand.'}>
+      <PageHead title={shop?.name || 'Weekly report'} sub={d ? `${fmtDate(d.week_start, true)} to ${fmtDate(d.week_end, true)} · built automatically every Monday` : 'Built automatically every Monday, or on demand.'}>
         {reports && reports.length > 1 && (
           <select className="select" style={{ width: 200 }} value={sel?.id || ''} onChange={(e) => setSel(reports.find((r) => r.id === e.target.value))}>
             {reports.map((r) => <option key={r.id} value={r.id}>Week of {fmtDate(r.week_start, true)}</option>)}

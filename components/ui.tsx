@@ -32,7 +32,7 @@ export function Delta({ v, goodWhenUp = true }: { v: number | null | undefined; 
 }
 
 export function Stat({ label, value, delta, deltaGoodWhenUp = true, foot, icon: I, tone, night, spark, sparkColor }: {
-  label: string; value: React.ReactNode; delta?: number | null; deltaGoodWhenUp?: boolean; foot?: React.ReactNode;
+  label: React.ReactNode; value: React.ReactNode; delta?: number | null; deltaGoodWhenUp?: boolean; foot?: React.ReactNode;
   icon?: IconT; tone?: 'ok' | 'no'; night?: boolean; spark?: number[]; sparkColor?: string;
 }) {
   return (

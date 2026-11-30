@@ -23,17 +23,17 @@ export default function AgencyWins() {
 
   return (
     <div className="page">
-      <PageHead kicker="Agency" title="Wins" highlight="wall" sub="Every result the team saved, across all shops. Use them for LinkedIn, pitches and case studies.">
+      <PageHead title="Wins" highlight="wall" sub="Every result the team saved, across all shops. Use them for LinkedIn, pitches and case studies.">
         <select className="select" style={{ width: 200 }} value={shop} onChange={(e) => setShop(e.target.value)}>
           <option value="all">All shops</option>
           {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
       </PageHead>
-      <div className="grid g3" style={{ marginBottom: 18 }}>
+      {rows && rows.length > 0 && <div className="grid g3" style={{ marginBottom: 18 }}>
         <Stat night icon={Trophy} label="Wins saved" value={rows?.length ?? '…'} foot="across all shops" />
         <Stat icon={Trophy} label="This month" value={(rows || []).filter((w) => (w.period || w.created_at || '').startsWith(month)).length} foot="new wins" />
         <Stat icon={Trophy} label="Shops with wins" value={new Set((rows || []).map((w) => w.workspace_id)).size} foot={`of ${workspaces.length}`} />
-      </div>
+      </div>}
       {!rows ? <Skeleton h={260} /> : list.length === 0 ? (
         <Card><Empty icon={Trophy} title="No wins saved yet" action={workspaces[0] ? <Link href={`/w/${workspaces[0].id}/wins`} className="btn btn-primary">See suggestions for {workspaces[0].name}<ArrowRight className="icon" /></Link> : null}>Each shop&apos;s Wins page suggests results from the last 30 days.</Empty></Card>
       ) : (

@@ -33,8 +33,8 @@ function AccountInner() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: 720 }}>
-      <PageHead kicker="Account" title={welcome ? 'Welcome to ElevateCarts Hub' : 'Your account'} sub={welcome ? `You have access to ${workspaces.map((w) => w.name).join(', ') || 'your shop'}. Set a password so you can sign in directly next time.` : profile?.email} />
+    <div className="page narrow narrow-sm">
+      <PageHead title={welcome ? 'Welcome to ElevateCarts Hub' : 'Your account'} sub={welcome ? `You have access to ${workspaces.map((w) => w.name).join(', ') || 'your shop'}. Set a password so you can sign in directly next time.` : profile?.email} />
       <div className="stack">
         <Card title="Your photo" sub="Shows next to your name across the Hub." pad>
           {profile && (

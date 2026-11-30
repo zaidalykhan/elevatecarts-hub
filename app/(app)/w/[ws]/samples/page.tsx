@@ -86,17 +86,17 @@ export default function SamplesPage({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
-      <PageHead kicker="Samples" title="Sample tracker" sub="Who got product, whether they posted, and what it sold.">
+      <PageHead title="Sample tracker" sub="Who got product, whether they posted, and what it sold.">
         {edit && <button className="btn" onClick={() => setImp(true)}><Upload className="icon" />Import</button>}
         {edit && <button className="btn btn-primary" onClick={() => setForm({ status: 'requested', qty: 1, requested_at: t })}><Plus className="icon" />Add sample</button>}
       </PageHead>
 
-      <div className="grid g4">
+      {rows && rows.length > 0 && <div className="grid g4">
         <Stat night icon={PackageOpen} label="Waiting to ship" value={st.requested} foot="requested, not shipped" />
         <Stat icon={Percent} label="Post rate" value={st.shipped ? st.postRate.toFixed(0) + '%' : '—'} foot={`of ${st.shipped} shipped samples`} />
         <Stat icon={AlertTriangle} label="No post after 14 days" value={st.stale} tone={st.stale ? 'no' : undefined} foot="follow up or mark as no post" />
         <Stat icon={TrendingUp} label="Sample return" value={st.cost ? (st.gmv / st.cost).toFixed(1) + 'x' : '—'} foot={`${money(st.gmv)} GMV on ${money(st.cost)} product`} />
-      </div>
+      </div>}
 
       <Card className="mt16">
         <div className="card-head">

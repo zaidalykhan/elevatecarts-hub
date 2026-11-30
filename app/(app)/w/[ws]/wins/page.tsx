@@ -52,7 +52,7 @@ export default function WinsPage({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
-      <PageHead kicker="Wins" title={shop?.name || 'Shop'} highlight="wins" sub="The results worth showing: in client calls, on LinkedIn, in case studies. Every number comes from live data.">
+      <PageHead title={shop?.name || 'Shop'} highlight="wins" sub="The results worth showing: in client calls, on LinkedIn, in case studies. Every number comes from live data.">
         {edit && <button className="btn btn-primary" onClick={() => setAdding(true)}><Plus className="icon" />Add a win</button>}
       </PageHead>
 

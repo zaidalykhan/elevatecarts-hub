@@ -69,7 +69,7 @@ export default function AdminPage() {
 
   return (
     <div className="page">
-      <PageHead kicker="Admin" title="Shops and people" sub="Add shops, link TikTok ad accounts and decide who sees what.">
+      <PageHead title="Shops and people" sub="Add shops, link TikTok ad accounts and decide who sees what.">
         <Link href="/admin/playbook" className="btn"><MapIcon className="icon" />Playbook template</Link>
         <button className="btn" onClick={() => setInvite(true)}><UserPlus className="icon" />Invite team member</button>
         <button className="btn btn-primary" onClick={() => setAddShop(true)}><Plus className="icon" />Add shop</button>

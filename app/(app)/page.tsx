@@ -54,15 +54,16 @@ function ShopCard({ w, p, tasks, pb }: { w: Workspace; p?: Pulse; tasks: number;
   const rt = p?.targets?.roas_target;
   return (
     <Link href={`/w/${w.id}`} className="card card-link shop-card">
-      <div className="row between" style={{ gap: 12 }}>
-        <div className="row" style={{ minWidth: 0, gap: 12 }}>
-          <ShopMark name={w.name} logo={w.logo_url} />
-          <div style={{ minWidth: 0 }}>
-            <h3 className="trunc" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.02em' }}>{w.name}</h3>
-            <div className="small dim trunc">{pb ? <>Phase {pb.n} · {pb.phase} · <b style={{ color: 'var(--text)' }}>{Math.round(pb.pct * 100)}%</b>{pb.overdue ? <span className="down"> · {pb.overdue} overdue</span> : null}</> : 'Playbook not started'}</div>
+      {/* Name gets the full width; the health badge sits on its own line so nothing gets cut off. */}
+      <div className="row" style={{ minWidth: 0, gap: 12 }}>
+        <ShopMark name={w.name} logo={w.logo_url} />
+        <div style={{ minWidth: 0 }} className="grow">
+          <h3 className="trunc" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.02em' }} title={w.name}>{w.name}</h3>
+          <div className="row" style={{ gap: 8, marginTop: 4, minWidth: 0 }}>
+            <span title={h.why} className={cls('badge', h.tone === 'ok' ? 'ok' : h.tone === 'no' ? 'no' : h.tone === 'warn' ? 'warn' : '')} style={{ flex: 'none' }}>{h.label}</span>
+            <span className="small dim trunc">{pb ? <>Phase {pb.n} · {pb.phase} · <b style={{ color: 'var(--text)' }}>{Math.round(pb.pct * 100)}%</b>{pb.overdue ? <span className="down"> · {pb.overdue} overdue</span> : null}</> : 'Playbook not started'}</span>
           </div>
         </div>
-        <span title={h.why} className={cls('badge', h.tone === 'ok' ? 'ok' : h.tone === 'no' ? 'no' : h.tone === 'warn' ? 'warn' : '')}>{h.label}</span>
       </div>
       {!p ? (
         <div className="stack mt16" style={{ gap: 10 }}><Skeleton h={30} w="55%" /><Skeleton h={40} /><Skeleton h={10} /></div>
@@ -153,13 +154,13 @@ export default function Home() {
 
   return (
     <div className="page">
-      <PageHead kicker="Agency overview" title={`${hello},`} highlight={profile?.name ? profile.name.split(' ')[0] : 'team'} sub={`${workspaces.length} shops. The ones that need attention are listed first.`}>
+      <PageHead title={`${hello},`} highlight={profile?.name ? profile.name.split(' ')[0] : 'team'} sub={`${workspaces.length} shops. The ones that need attention are listed first.`}>
         <button className="btn" onClick={() => { setPulse({}); setTick(tick + 1); }}><RefreshCw className="icon" />Refresh</button>
         {isAdmin && <Link href="/admin" className="btn btn-primary"><Plus className="icon" />Add shop</Link>}
       </PageHead>
 
       <div className="grid g4 stats-m2">
-        <Stat night label="GMV Max revenue · 7 days" icon={TrendingUp} value={money(total7)} delta={change(total7, totalPrev7)} foot={`across ${vals.length} shops`} spark={sumSeries('spark')} />
+        <Stat night label={<>GMV Max revenue<span className="hide-sm"> · 7 days</span></>} icon={TrendingUp} value={money(total7)} delta={change(total7, totalPrev7)} foot={`across ${vals.length} shops`} spark={sumSeries('spark')} />
         <Stat label="Ad spend · 7 days" icon={Wallet} value={money(spend7)} foot={<>Blended <b style={{ color: 'var(--text)' }}>{roas(spend7 ? total7 / spend7 : 0)}</b> ROAS</>} spark={sumSeries('sparkSpend')} sparkColor="#111114" />
         <div className="card stat">
           <div className="stat-label"><span>Month to date</span><span className="chip-icon sm"><CalendarRange className="icon" /></span></div>
@@ -171,7 +172,7 @@ export default function Home() {
           <div className="stat-label"><span>Shop health</span><span className="chip-icon sm"><AlertTriangle className="icon" /></span></div>
           <div className="stat-value">{loadingAll ? '…' : attention ? <span className="down">{attention}</span> : <span className="up">All clear</span>}</div>
           <div className="stat-foot">{attention ? `of ${workspaces.length} shops need attention` : `${workspaces.length} shops checked`}</div>
-          <div className="row wrap" style={{ marginTop: 'auto', gap: 6 }}>
+          <div className="row wrap hide-sm" style={{ marginTop: 'auto', gap: 6 }}>
             {workspaces.map((w) => { const h = health(pulse[w.id]); return <span key={w.id} className="badge plain" title={h.why || h.label} style={{ gap: 6 }}><span className={cls('dot', h.tone)} />{w.name.split(' ')[0]}</span>; })}
           </div>
         </div>

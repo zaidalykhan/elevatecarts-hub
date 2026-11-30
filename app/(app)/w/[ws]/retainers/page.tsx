@@ -114,17 +114,17 @@ export default function RetainersPage({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
-      <PageHead kicker="Retainers" title="Creator retainers" sub="What each creator owes, what's been posted, what's been paid, and what it returned.">
+      <PageHead title="Creator retainers" sub="What each creator owes, what's been posted, what's been paid, and what it returned.">
         <div className="seg"><button className={filter === 'live' ? 'on' : ''} onClick={() => setFilter('live')}>Current</button><button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All</button></div>
         {edit && <button className="btn btn-primary" onClick={() => setForm({ period: 'monthly', start_date: t, videos_per_period: 4 })}><Plus className="icon" />New retainer</button>}
       </PageHead>
 
-      <div className="grid g4">
+      {rows && rows.length > 0 && <div className="grid g4">
         <Stat night icon={Handshake} label="Active retainers" value={active.length} foot={`${money(monthly)} per month`} />
         <Stat icon={CalendarClock} label="Videos due in 7 days" value={dueWeek} foot="across all creators" />
         <Stat icon={AlertTriangle} label="Late videos" value={lateCount} tone={lateCount ? 'no' : undefined} foot="past due, not posted" />
         <Stat icon={TrendingUp} label="Retainer return" value={totalPaid ? (totalGmv / totalPaid).toFixed(1) + 'x' : '—'} foot={`${money(totalGmv)} GMV on ${money(totalPaid)} paid`} />
-      </div>
+      </div>}
 
       <Card className="mt16">
         {!rows ? <div className="card-pad"><Skeleton h={160} /></div> : list.length === 0 ? <Empty icon={Handshake} title="No retainers yet" action={edit ? <button className="btn btn-primary" onClick={() => setForm({ period: 'monthly', start_date: t, videos_per_period: 4 })}>Create the first one</button> : null}>Set the fee and number of videos once. The app builds the due dates and payment schedule.</Empty> : (

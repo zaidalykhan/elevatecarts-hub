@@ -79,7 +79,7 @@ function GmvInner({ ws }: { ws: string }) {
 
   return (
     <div className="page">
-      <PageHead kicker="GMV Max" title="Campaign performance" sub={r ? `${RANGE_LABELS[range]} · ${fmtDate(r.start)} to ${fmtDate(r.end)} · targets ${roasT.toFixed(2)}x ROAS, ${money(cpoT, { cents: true })} CPO` : 'Loading TikTok data…'}>
+      <PageHead title="Campaign performance" sub={r ? `${RANGE_LABELS[range]} · ${fmtDate(r.start)} to ${fmtDate(r.end)} · targets ${roasT.toFixed(2)}x ROAS, ${money(cpoT, { cents: true })} CPO` : 'Loading TikTok data…'}>
         <RangePicker value={range} onChange={setRange} />
         {data?.fetchedAt && !loading && <span className="updated">Updated {ago(data.fetchedAt)}</span>}
         <button className="btn btn-icon" onClick={refresh} aria-label="Refresh" disabled={loading}><RefreshCw className={cls('icon', loading && 'spin')} /></button>
