@@ -12,17 +12,27 @@ import type { RangeKey } from '@/lib/dates';
 
 type Row = {
   gid: string; title: string; image: string | null; price: number | null; minP: number | null; maxP: number | null;
-  stock: number | null; inGmv: string; cost: number | null;
+  stock: number | null; inGmv: string; cost: number | null; ratio: number | null; source: string | null;
   revenue: number; spend: number; orders: number; roas: number;
   breakEven: number | null; profit: number | null; margin: number | null;
 };
 
-/** Profit after product cost, TikTok fees/commission and ad spend. Units are estimated from revenue ÷ average price. */
-function calc(price: number | null, cost: number | null, fee: number, revenue: number, spend: number) {
+/**
+ * Profit after product cost, TikTok fees/commission, shipping and ad spend.
+ * With a cost ratio (cost as a share of selling price, weighted across pack sizes) product cost = revenue × ratio.
+ * Without one, units are estimated from revenue ÷ average price.
+ */
+function calc(price: number | null, cost: number | null, ratio: number | null, fee: number, ship: number, revenue: number, spend: number, orders: number) {
+  const aov = orders ? revenue / orders : price || 0;
+  const shipShare = aov ? ship / aov : 0;
+  if (ratio != null) {
+    const keep = 1 - fee - ratio - shipShare;
+    const profit = revenue * (1 - fee - ratio) - orders * ship - spend;
+    return { breakEven: keep > 0 ? 1 / keep : Infinity, profit, margin: revenue ? profit / revenue : null };
+  }
   if (!price || cost == null) return { breakEven: null, profit: null, margin: null };
-  const netUnit = price * (1 - fee) - cost;
-  const units = revenue / price;
-  const profit = revenue * (1 - fee) - units * cost - spend;
+  const netUnit = price * (1 - fee) - cost - ship;
+  const profit = revenue * (1 - fee) - (revenue / price) * cost - orders * ship - spend;
   return { breakEven: netUnit > 0 ? price / netUnit : Infinity, profit, margin: revenue ? profit / revenue : null };
 }
 
@@ -34,23 +44,25 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
   const [range, setRange] = useState<RangeKey>('30d');
   const { data } = useGmv(ws, range, { enabled: !!shop?.advertiser_id });
   const [cat, setCat] = useState<any[] | null>(null);
-  const [costs, setCosts] = useState<Record<string, number | null>>({});
+  const [costs, setCosts] = useState<Record<string, { unit_cost: number | null; cost_ratio: number | null; source: string | null }>>({});
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [feeDraft, setFeeDraft] = useState<string>('');
+  const [shipDraft, setShipDraft] = useState<string>('');
   const [q, setQ] = useState('');
   const [onlySelling, setOnlySelling] = useState(true);
   const fee = (shop?.other_cost_pct ?? 8) / 100;
+  const ship = Number(shop?.shipping_per_order ?? 0);
 
   useEffect(() => {
     Promise.all([
       sb().from('hub_products').select('*').eq('workspace_id', ws),
-      sb().from('hub_product_costs').select('item_group_id, unit_cost').eq('workspace_id', ws),
+      sb().from('hub_product_costs').select('item_group_id, unit_cost, cost_ratio, source').eq('workspace_id', ws),
     ]).then(([p, c]) => {
       setCat(p.data || []);
-      setCosts(Object.fromEntries((c.data || []).map((x) => [x.item_group_id, x.unit_cost])));
+      setCosts(Object.fromEntries((c.data || []).map((x) => [x.item_group_id, x])));
     });
   }, [ws]);
-  useEffect(() => { setFeeDraft(String(shop?.other_cost_pct ?? 8)); }, [shop?.other_cost_pct]);
+  useEffect(() => { setFeeDraft(String(shop?.other_cost_pct ?? 8)); setShipDraft(String(shop?.shipping_per_order ?? 0)); }, [shop?.other_cost_pct, shop?.shipping_per_order]);
 
   const rows: Row[] = useMemo(() => {
     const perf = Object.fromEntries((data?.report?.products || []).map((p) => [p.item_group_id, p]));
@@ -61,17 +73,18 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
       const minP = c?.min_price != null ? Number(c.min_price) : null, maxP = c?.max_price != null ? Number(c.max_price) : null;
       const price = minP != null && maxP != null ? (minP + maxP) / 2 : minP ?? maxP;
       const revenue = p?.revenue || 0, spend = p?.spend || 0;
-      const cost = costs[gid] ?? null;
+      const cc = costs[gid];
+      const cost = cc?.unit_cost ?? null, ratio = cc?.cost_ratio ?? null;
       return {
         gid, title: c?.title || (p?.name && p.name !== gid ? p.name : 'Product ' + gid), image: c?.image_url || p?.image || null,
         price, minP, maxP, stock: c?.quantity ?? null,
         // Spending in GMV Max right now counts as in; otherwise trust TikTok's flags, and only call it a gap when TikTok says it's free to add.
         inGmv: (p && p.spend > 0) || c?.gmv_max_status === 'OCCUPIED' || !c ? 'in' : c.status === 'AVAILABLE' && c.gmv_max_status === 'UNOCCUPIED' ? 'out' : 'unavailable',
-        cost, revenue, spend, orders: p?.orders || 0, roas: spend ? revenue / spend : 0,
-        ...calc(price, cost, fee, revenue, spend),
+        cost, ratio, source: cc?.source || null, revenue, spend, orders: p?.orders || 0, roas: spend ? revenue / spend : 0,
+        ...calc(price, cost, ratio, fee, ship, revenue, spend, p?.orders || 0),
       };
     });
-  }, [cat, data, costs, fee]);
+  }, [cat, data, costs, fee, ship]);
 
   const list = useMemo(() => {
     const ql = q.toLowerCase();
@@ -94,18 +107,20 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
 
   async function saveCost(gid: string) {
     const v = draft[gid];
-    if (v === undefined) return;
+    if (v === undefined || v === String(costs[gid]?.unit_cost ?? '')) { setDraft((d) => { const x = { ...d }; delete x[gid]; return x; }); return; }
     const n = v.trim() === '' ? null : Number(v);
     if (n !== null && (!isFinite(n) || n < 0)) { toast('Enter a cost like 4.50', true); return; }
-    const { error } = await sb().from('hub_product_costs').upsert({ workspace_id: ws, item_group_id: gid, unit_cost: n, updated_at: new Date().toISOString() });
+    // A typed cost replaces any imported pack-size ratio for this product.
+    const { error } = await sb().from('hub_product_costs').upsert({ workspace_id: ws, item_group_id: gid, unit_cost: n, cost_ratio: null, source: 'manual', updated_at: new Date().toISOString() });
     if (error) { toast(error.message, true); return; }
-    setCosts((c) => ({ ...c, [gid]: n }));
+    setCosts((c) => ({ ...c, [gid]: { unit_cost: n, cost_ratio: null, source: 'manual' } }));
     setDraft((d) => { const x = { ...d }; delete x[gid]; return x; });
   }
   async function saveFee() {
-    const n = Number(feeDraft);
+    const n = Number(feeDraft), sh = Number(shipDraft);
     if (!isFinite(n) || n < 0 || n > 60) { toast('Use a percentage between 0 and 60', true); return; }
-    const { error } = await sb().from('hub_workspaces').update({ other_cost_pct: n }).eq('id', ws);
+    if (!isFinite(sh) || sh < 0) { toast('Shipping must be a number like 3.75', true); return; }
+    const { error } = await sb().from('hub_workspaces').update({ other_cost_pct: n, shipping_per_order: sh }).eq('id', ws);
     if (error) toast(error.message, true); else { toast('Saved'); reload(); }
   }
 
@@ -152,7 +167,8 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
                   <input className="input input-sm num" style={{ width: 84 }} inputMode="decimal" placeholder="$0.00"
                     value={draft[r.gid] ?? (r.cost ?? '')} onChange={(e) => setDraft((d) => ({ ...d, [r.gid]: e.target.value }))}
                     onBlur={() => saveCost(r.gid)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
-                ) : r.cost != null ? money(r.cost, { cents: true }) : '—'}</td>
+                ) : r.cost != null ? money(r.cost, { cents: true }) : '—'}
+                  {r.source === 'euka' && <div className="cell-sub" title="Imported from Euka. Average across pack sizes, weighted by units sold.">from Euka · avg</div>}</td>
                 <td className="num">{money(r.revenue)}</td>
                 <td className="num">{money(r.spend)}</td>
                 <td className="num">{r.spend ? <RoasPill v={r.roas} target={r.breakEven && isFinite(r.breakEven) ? r.breakEven : 2} /> : '—'}</td>
@@ -166,12 +182,15 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
 
       <Card className="mt16" icon={Info} title="How profit is worked out" pad>
         <p className="small muted" style={{ marginTop: 0 }}>
-          Profit = GMV Max revenue minus TikTok fees and commissions, minus product cost for the units sold, minus ad spend. Units are estimated from revenue ÷ the product&apos;s average price, so discounts and bundles make it approximate.
-          Break-even ROAS = price ÷ (price after fees − unit cost). Below it, every sale from ads loses money.
+          Profit = GMV Max revenue minus TikTok fees and commissions, product cost, shipping per order and ad spend.
+          Costs imported from Euka are averaged across pack sizes by units sold, so product cost tracks revenue accurately even when 1x, 3x and 6x packs sell at different prices. A cost typed here is used as a single unit cost instead.
+          Break-even ROAS is the lowest ROAS where a sale from ads still pays for itself. Below it, every ad sale loses money.
         </p>
         <div className="row" style={{ gap: 8, alignItems: 'center' }}>
           <label className="small">TikTok fees + commission for this shop (%)</label>
           <input className="input input-sm num" style={{ width: 72 }} value={feeDraft} onChange={(e) => setFeeDraft(e.target.value)} disabled={!edit} />
+          <label className="small" style={{ marginLeft: 12 }}>Shipping per order ($)</label>
+          <input className="input input-sm num" style={{ width: 72 }} value={shipDraft} onChange={(e) => setShipDraft(e.target.value)} disabled={!edit} />
           {edit && <button className="btn btn-sm" onClick={saveFee}>Save</button>}
         </div>
       </Card>
