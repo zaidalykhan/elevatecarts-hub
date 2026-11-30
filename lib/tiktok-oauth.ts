@@ -18,3 +18,17 @@ export function readState(state: string, userId: string) {
     return Date.now() - Number(ts) < 30 * 60 * 1000;
   } catch { return false; }
 }
+
+/** Signed, expiring payload for OAuth state (works without a session cookie on the return trip). */
+export function signPayload(obj: Record<string, string>) {
+  const body = Buffer.from(JSON.stringify({ ...obj, ts: Date.now() })).toString('base64url');
+  return `${body}.${sign(body)}`;
+}
+export function readPayload(state: string, maxAgeMs = 30 * 60 * 1000): Record<string, string> | null {
+  try {
+    const [body, sig] = state.split('.');
+    if (!body || sig !== sign(body)) return null;
+    const o = JSON.parse(Buffer.from(body, 'base64url').toString());
+    return Date.now() - Number(o.ts) < maxAgeMs ? o : null;
+  } catch { return null; }
+}

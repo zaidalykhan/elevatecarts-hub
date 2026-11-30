@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { UserPlus, Trash2, Target, Users, Link2, Store } from 'lucide-react';
+import { UserPlus, Trash2, Target, Users, Link2, Store, AtSign } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -22,6 +22,16 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
   const [advertisers, setAdvertisers] = useState<any[]>([]);
   const [people, setPeople] = useState<{ members: any[]; invites: any[] }>({ members: [], invites: [] });
   const [invite, setInvite] = useState(false);
+  const [brand, setBrand] = useState<any | null | undefined>(undefined);
+
+  // The brand's own TikTok account (for Spark Ads recommendations and mentions).
+  useEffect(() => { sb().from('hub_tt_accounts_public').select('*').eq('workspace_id', ws).maybeSingle().then(({ data }) => setBrand(data || null)); }, [ws]);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('tt_account') === 'connected') toast('Brand TikTok account connected');
+    if (q.get('tt_account_error')) toast(q.get('tt_account_error') as string, true);
+    if (q.get('tt_account') || q.get('tt_account_error')) window.history.replaceState(null, '', window.location.pathname + '#brand-account');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (shop) setDetails({ name: shop.name, advertiser_id: shop.advertiser_id || '', store_id: shop.store_id || '', notes: shop.notes || '' }); }, [shop]);
   useEffect(() => {
@@ -96,6 +106,26 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
                 </div>
               ))}
             </>
+          )}
+        </Card>
+
+        <div id="brand-account" />
+        <Card icon={AtSign} title="Brand TikTok account" sub="The shop's own TikTok account. Lets the Hub suggest videos worth boosting as Spark Ads and track brand mentions." pad>
+          {brand === undefined ? null : brand ? (
+            <div className="row" style={{ gap: 12, alignItems: 'center' }}>
+              {brand.avatar_url ? <img src={brand.avatar_url} alt="" width={40} height={40} style={{ borderRadius: 999 }} /> : <Avatar name={brand.display_name || 'TikTok'} />}
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="cell-main">{brand.display_name || 'Connected account'}{brand.username ? <span className="muted"> · @{brand.username}</span> : null}</div>
+                <div className="cell-sub">{brand.followers != null ? `${brand.followers.toLocaleString()} followers · ` : ''}connected {fmtDate(String(brand.connected_at).slice(0, 10))}</div>
+                {brand.last_error && <div className="small down mt8">{brand.last_error}</div>}
+              </div>
+              <a className="btn btn-sm" href={`/api/tiktok/account-connect?ws=${ws}`}>Reconnect</a>
+            </div>
+          ) : (
+            <div className="row" style={{ gap: 12, alignItems: 'center' }}>
+              <p className="muted grow" style={{ margin: 0 }}>Not connected. The person who owns the brand&apos;s TikTok login should click Connect; it opens TikTok and comes back here.</p>
+              <a className="btn btn-primary btn-sm" href={`/api/tiktok/account-connect?ws=${ws}`}>Connect TikTok account</a>
+            </div>
           )}
         </Card>
 

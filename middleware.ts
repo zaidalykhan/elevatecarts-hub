@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { SUPABASE_URL, SUPABASE_ANON } from './lib/supabase';
 
-const PUBLIC = ['/login', '/auth', '/api/cron'];
+const PUBLIC = ['/login', '/auth', '/api/cron', '/api/tiktok/account-callback'];
 
 export async function middleware(req: NextRequest) {
   // Local design preview only (never set on Vercel): skip the server-side auth check.
