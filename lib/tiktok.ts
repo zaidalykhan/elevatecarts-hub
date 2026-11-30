@@ -335,10 +335,15 @@ export async function entityWindow(conn: Conn, start: string, end: string, campa
   return c ? { spend: c.spend, revenue: c.revenue, orders: c.orders, roas: c.roas, cpo: c.cpo } : { spend: 0, revenue: 0, orders: 0, roas: 0, cpo: 0 };
 }
 
-/** Raw GET for admin diagnostics: returns TikTok's whole answer, never throws. */
-export async function ttRaw(conn: Conn, path: string, params: Record<string, unknown>) {
+/** Raw call for admin diagnostics: returns TikTok's whole answer, never throws. */
+export async function ttRaw(conn: Conn, path: string, params: Record<string, unknown>, method: 'GET' | 'POST' = 'GET') {
   const url = new URL(TT + path);
-  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
-  const r = await fetch(url.toString(), { headers: { 'Access-Token': conn.access_token }, cache: 'no-store' });
-  return r.json().catch(() => ({ code: -1, message: 'bad json' }));
+  if (method === 'GET') Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
+  const r = await fetch(url.toString(), {
+    method, cache: 'no-store',
+    headers: { 'Access-Token': conn.access_token, ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) },
+    body: method === 'POST' ? JSON.stringify(params) : undefined,
+  });
+  const t = await r.text();
+  try { return JSON.parse(t); } catch { return { code: -1, status: r.status, message: t.slice(0, 300) }; }
 }

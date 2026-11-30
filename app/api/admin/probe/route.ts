@@ -7,10 +7,10 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const { data: admin } = await sbServer().rpc('hub_is_admin');
   if (!admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-  const { ws, path, params } = await req.json();
+  const { ws, path, params, method } = await req.json();
   if (!/^\/(gmv_max|campaign\/gmv_max)\//.test(path) || /create|update|delete/.test(path)) return NextResponse.json({ error: 'path not allowed' }, { status: 400 });
   const conn = await workspaceToken(ws);
   const t0 = Date.now();
-  const j = await ttRaw(conn, path, { advertiser_id: conn.advertiser_id, ...params });
+  const j = await ttRaw(conn, path, { advertiser_id: conn.advertiser_id, ...params }, method === 'POST' ? 'POST' : 'GET');
   return NextResponse.json({ ms: Date.now() - t0, store_id: conn.store_id, ...j });
 }
