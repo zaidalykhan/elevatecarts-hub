@@ -49,5 +49,5 @@ export async function GET(req: Request) {
       await saveCached(t.workspace_id, t.range_key, null, e.message || 'failed');
     }
   }
-  return NextResponse.json({ done, failed, waiting: Math.max(0, due.length - done.length - failed.length), ms: Date.now() - t0 });
+  return NextResponse.json({ dbg: due.slice(0, 6).map((t: any) => `${t.workspace_id.slice(0, 8)}:${t.range_key}:${t.fetched_at}:${Math.round(t.over)}`), done, failed, waiting: Math.max(0, due.length - done.length - failed.length), ms: Date.now() - t0 });
 }
