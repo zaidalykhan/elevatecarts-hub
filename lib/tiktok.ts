@@ -204,7 +204,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   const prodMeta: Record<string, { name: string; image: string | null }> = {};
   for (const gid of Object.keys(prodAgg)) { const c = prodCache.get(gid); if (c && fresh(c.at)) prodMeta[gid] = c.v; }
   const needNames = campIds.filter((c) => gidsByCamp[c]?.some((g) => !prodMeta[g]));
-  await pool(needNames, 4, async (cid) => {
+  await pool(needNames, 10, async (cid) => {
     try {
       const pa = await report(conn, start, end, ['item_group_id'], ['product_name', 'product_image_url'], { campaign_ids: [cid] });
       pa.forEach((p) => {
@@ -222,7 +222,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   const deliveryMets = ['creative_delivery_status', 'cost', 'orders', 'cost_per_order', 'gross_revenue', 'product_impressions', 'product_clicks', 'ad_click_rate', 'ad_conversion_rate'];
   const rows: Creative[] = [];
   const priorMap: Record<string, Creative['prior']> = {};
-  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 5, async (cid) => {
+  await pool(campIds.filter((c) => gidsByCamp[c]?.length), 10, async (cid) => {
     const gids = gidsByCamp[cid];
     try {
       const [curRows, priorRows] = await Promise.all([
@@ -267,7 +267,7 @@ export async function fullReport(conn: Conn, start: string, end: string, tz: str
   const pairSpend: Record<string, number> = {};
   rows.forEach((r) => { const k = r.campaign_id + ':' + r.item_group_id; pairSpend[k] = (pairSpend[k] || 0) + r.spend; });
   todo.sort((a, b) => (pairSpend[b.cid + ':' + b.gid] || 0) - (pairSpend[a.cid + ':' + a.gid] || 0));
-  await pool(todo, 6, async ({ cid, gid }) => {
+  await pool(todo, 20, async ({ cid, gid }) => {
     try {
       const a = await report(conn, start, end, ['item_id'], ['title', 'tt_account_name', 'tt_account_profile_image_url', 'tt_account_authorization_type', 'shop_content_type'], { campaign_ids: [cid], item_group_ids: [gid] });
       a.forEach((r) => {
