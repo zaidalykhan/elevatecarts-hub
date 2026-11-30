@@ -7,10 +7,12 @@ import { PageHead } from '@/components/Shell';
 import { Card, Avatar } from '@/components/ui';
 import { Eye, EyeOff } from 'lucide-react';
 import { ImageUpload } from '@/components/ImageUpload';
+import { McpCard } from '@/components/McpCard';
 
 function AccountInner() {
   const welcome = useSearchParams().get('welcome');
   const { profile, toast, reload, workspaces } = useSession();
+  const isTeam = profile?.agency_role === 'admin' || profile?.agency_role === 'team';
   const [name, setName] = useState(profile?.name || '');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -53,6 +55,7 @@ function AccountInner() {
         <Card title="Display name" pad>
           <div className="row"><input className="input" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn" onClick={saveName}>Save</button></div>
         </Card>
+        {isTeam && <McpCard />}
         {welcome && <a className="btn btn-dark" href="/" style={{ alignSelf: 'flex-start' }}>Go to my shop</a>}
       </div>
     </div>
