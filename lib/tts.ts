@@ -15,7 +15,7 @@ export function ttsReady() { return !!TTS_APP_SECRET; }
 
 /** The link a shop owner opens to authorize the Hub. `state` brings them back to the right shop. */
 export function ttsAuthorizeUrl(state: string) {
-  const u = new URL('https://services.tiktokshop.com/open/authorize');
+  const u = new URL('https://services.us.tiktokshop.com/open/authorize');
   u.searchParams.set('service_id', TTS_SERVICE_ID);
   u.searchParams.set('state', state);
   return u.toString();
