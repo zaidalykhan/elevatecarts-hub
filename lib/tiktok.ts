@@ -336,8 +336,8 @@ export async function entityWindow(conn: Conn, start: string, end: string, campa
 }
 
 /** Raw call for admin diagnostics: returns TikTok's whole answer, never throws. */
-export async function ttRaw(conn: Conn, path: string, params: Record<string, unknown>, method: 'GET' | 'POST' = 'GET') {
-  const url = new URL(TT + path);
+export async function ttRaw(conn: Conn, path: string, params: Record<string, unknown>, method: 'GET' | 'POST' = 'GET', version = 'v1.3') {
+  const url = new URL(TT.replace('v1.3', version) + path);
   if (method === 'GET') Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
   const r = await fetch(url.toString(), {
     method, cache: 'no-store',
