@@ -25,7 +25,7 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
   const stats = useMemo(() => {
     const r = (rows || []).filter((d) => d.action !== 'note' && d.api_ok);
     const judged = r.filter((d) => d.verdict && d.verdict !== 'pending');
-    return { total: r.length, worked: judged.filter((d) => d.verdict === 'worked').length, hurt: judged.filter((d) => d.verdict === 'hurt').length, judged: judged.length, checking: r.filter((d) => !d.verdict || d.verdict === 'pending').length };
+    return { total: r.length, fromTikTok: r.filter((d) => d.source === 'tiktok').length, worked: judged.filter((d) => d.verdict === 'worked').length, hurt: judged.filter((d) => d.verdict === 'hurt').length, judged: judged.length, checking: r.filter((d) => !d.verdict || d.verdict === 'pending').length };
   }, [rows]);
 
   const list = (rows || []).filter((d) => f === 'all' || (f === 'note' ? d.action === 'note' : f === 'checking' ? d.action !== 'note' && (!d.verdict || d.verdict === 'pending') : d.verdict === f));
@@ -42,7 +42,7 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
       </PageHead>
 
       <div className="grid g4">
-        <Stat night icon={History} label="Changes made" value={stats.total} foot="through the Hub" />
+        <Stat night icon={History} label="Changes made" value={stats.total} foot={stats.fromTikTok ? `${stats.total - stats.fromTikTok} in the Hub · ${stats.fromTikTok} in TikTok Ads Manager` : 'through the Hub'} />
         <Stat icon={CheckCircle2} label="Worked" value={stats.worked} tone="ok" foot={stats.judged ? `${Math.round((stats.worked / stats.judged) * 100)}% of checked changes` : 'Waiting on first checks'} />
         <Stat icon={XCircle} label="Hurt results" value={stats.hurt} tone={stats.hurt ? 'no' : undefined} foot="worth reversing or learning from" />
         <Stat icon={Hourglass} label="Being checked" value={stats.checking} foot="results land after 3 days" />
