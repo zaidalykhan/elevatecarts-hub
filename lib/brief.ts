@@ -5,11 +5,13 @@ import { daysInMonth } from './dates';
 import { creativeName } from './creative';
 import { money } from './format';
 import { shortProduct } from './productName';
+import type { StockAlert } from './stock';
 
 export type Targets = { gmv_goal?: number | null; ad_budget?: number | null; roas_target?: number | null; cpo_target?: number | null };
 
 export type BriefItem = {
-  kind: 'pause' | 'scale' | 'fatigue' | 'account' | 'pacing' | 'product';
+  kind: 'pause' | 'scale' | 'fatigue' | 'account' | 'pacing' | 'product' | 'stock';
+  gid?: string;
   severity: 'high' | 'medium' | 'info';
   title: string;
   detail: string;
@@ -39,7 +41,7 @@ export function classify(c: Creative, roasT: number, cpoT: number): 'pause' | 's
   return null;
 }
 
-export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: { revenue: number; spend: number; today: string } | null): BriefItem[] {
+export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: { revenue: number; spend: number; today: string } | null, stock?: StockAlert[] | null): BriefItem[] {
   const items: BriefItem[] = [];
   const days = r.daily.length || 1;
   const roasT = effectiveRoasTarget(t, r);
@@ -93,6 +95,17 @@ export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: {
   // Product with spend and weak return
   r.products.filter((p) => p.spend > cpoT * 3 && p.roas < roasT * 0.7).slice(0, 2).forEach((p) => items.push({ kind: 'product', severity: 'medium',
     title: `${shortProduct(p.name)} is under target`, detail: `${p.roas.toFixed(2)}x ROAS on ${money(p.spend)}. Check price, stock and creatives.`, impact: p.spend / days }));
+
+  // Stock: sold-out products still getting ad spend, and best sellers about to run out.
+  const st = stock || [];
+  const shown = st.filter((a) => (a.level === 'out' && (a.spend > 0 || a.perDay > 0)) || a.level === 'critical' || (a.level === 'low' && a.perDay > 0)).slice(0, 4);
+  shown.forEach((a) => items.push({
+    kind: 'stock', gid: a.gid, title: a.title, detail: a.detail,
+    severity: (a.level === 'out' && a.spend > 0) || a.level === 'critical' ? 'high' : 'medium',
+    impact: a.level === 'out' ? a.spend / days * 20 + a.revenue / days : (a.revenue / days) * (a.level === 'critical' ? 5 : 1),
+  }));
+  const rest = st.length - shown.length;
+  if (rest > 0) items.push({ kind: 'stock', severity: 'info', title: `${rest} more product${rest > 1 ? 's' : ''} sold out or low in GMV Max`, detail: 'See the stock column on the Profit page.', impact: 0 });
 
   return items.sort((a, b) => (b.impact || 0) - (a.impact || 0));
 }

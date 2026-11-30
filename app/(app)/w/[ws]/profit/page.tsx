@@ -1,7 +1,8 @@
 'use client';
+import { stockAlerts, stockLabel, type CatalogRow } from '@/lib/stock';
 import { shortProduct } from '@/lib/productName';
 import { useEffect, useMemo, useState } from 'react';
-import { Coins, Package, Wallet, AlertTriangle, Search, Info } from 'lucide-react';
+import { Coins, Package, PackageX, Wallet, AlertTriangle, Search, Info } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { useGmv } from '@/lib/useGmv';
@@ -91,13 +92,19 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
     });
   }, [cat, data, costs, fee, ship]);
 
+  // Stock warnings use the same rules as the Overview brief (sold out while advertised, or under ~2 weeks left).
+  const stockMap = useMemo(() => Object.fromEntries(stockAlerts(cat as CatalogRow[] | null, data?.report).map((a) => [a.gid, a])), [cat, data]);
+  const stockCount = Object.keys(stockMap).length;
+  const [stockOnly, setStockOnly] = useState(false);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('stock') === '1') setStockOnly(true); }, []);
+
   const list = useMemo(() => {
     const ql = q.toLowerCase();
     return rows
-      .filter((r) => !onlySelling || r.spend > 0 || r.revenue > 0)
+      .filter((r) => (stockOnly ? !!stockMap[r.gid] : !onlySelling || r.spend > 0 || r.revenue > 0))
       .filter((r) => !ql || r.title.toLowerCase().includes(ql))
       .sort((a, b) => b.spend - a.spend || b.revenue - a.revenue);
-  }, [rows, q, onlySelling]);
+  }, [rows, q, onlySelling, stockOnly, stockMap]);
 
   const totals = useMemo(() => {
     const costed = rows.filter((r) => r.profit != null);
@@ -147,16 +154,17 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
       </div>
 
       <Card className="mt16" icon={Package} title="Products" sub={totals.missing ? `${totals.missing} selling products have no unit cost yet` : 'Break-even ROAS = the lowest ROAS where a sale still pays for itself'}
-        action={<div className="row" style={{ gap: 8 }}>
+        action={<div className="row wrap" style={{ gap: 8 }}>
           <div className="input-icon"><Search className="icon" /><input className="input" style={{ width: 220 }} placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={onlySelling} onChange={(e) => setOnlySelling(e.target.checked)} />Selling only</label>
+          {stockCount > 0 && <button className={cls('btn btn-sm', stockOnly ? 'btn-danger' : '')} onClick={() => setStockOnly(!stockOnly)}><PackageX className="icon" />Stock warnings · {stockCount}</button>}
+          {!stockOnly && <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={onlySelling} onChange={(e) => setOnlySelling(e.target.checked)} />Selling only</label>}
         </div>}>
         {loading ? <div className="card-pad stack"><Skeleton h={44} /><Skeleton h={44} /><Skeleton h={44} /></div> : list.length === 0 ? (
           <Empty icon={Package} title="No products yet">The product list syncs from TikTok every few hours. It appears here after the first sync.</Empty>
         ) : (
           <div className="table-wrap"><table className="t">
             <thead><tr>
-              <th>Product</th><th className="num hide-lg">Price</th><th className="num hide-md">Stock</th><th className="num">Unit cost</th>
+              <th>Product</th><th className="num hide-lg">Price</th><th className="num">Stock</th><th className="num">Unit cost</th>
               <th className="num">Revenue</th><th className="num">Spend</th><th className="num">ROAS</th><th className="num hide-md">Break-even</th><th className="num">Est. profit</th>
             </tr></thead>
             <tbody>{list.map((r) => (
@@ -169,7 +177,7 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
                   </div>
                 </div></td>
                 <td className="num hide-lg">{r.minP == null ? '—' : r.minP === r.maxP ? money(r.minP, { cents: true }) : `${money(r.minP, { cents: true })}–${money(r.maxP || 0, { cents: true })}`}</td>
-                <td className={cls('num hide-md', r.stock !== null && r.stock < 20 && 'down')}>{r.stock ?? '—'}</td>
+                <td className="num">{r.stock ?? '—'}{(() => { const l = stockLabel(stockMap[r.gid]); return l ? <div className="mt4"><Badge tone={l.tone} plain>{l.text}</Badge></div> : null; })()}</td>
                 <td className="num">{edit ? (
                   <input className="input input-sm num" style={{ width: 84 }} inputMode="decimal" placeholder="$0.00"
                     value={draft[r.gid] ?? (r.cost ?? '')} onChange={(e) => setDraft((d) => ({ ...d, [r.gid]: e.target.value }))}

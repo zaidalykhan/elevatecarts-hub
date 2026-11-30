@@ -5,6 +5,7 @@ import { addDays, monthStart } from '@/lib/dates';
 import { readCached } from '@/lib/reportCache';
 import { unpackReport } from '@/lib/reportPack';
 import { buildBrief } from '@/lib/brief';
+import { stockAlerts } from '@/lib/stock';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -48,7 +49,9 @@ export async function GET(req: Request) {
     // Same brief as the shop's Overview (7 days), so home health and the Overview always agree.
     const saved = await readCached(s, ws, '7d').catch(() => null);
     if (saved) {
-      const brief = buildBrief(unpackReport(saved.report), t.data, { revenue: data.mtd.revenue, spend: data.mtd.spend, today });
+      const rep = unpackReport(saved.report);
+      const { data: cat } = await s.from('hub_products').select('item_group_id, title, quantity, status, gmv_max_status').eq('workspace_id', ws);
+      const brief = buildBrief(rep, t.data, { revenue: data.mtd.revenue, spend: data.mtd.spend, today }, stockAlerts(cat as any, rep));
       data.urgent = brief.filter((b) => b.severity === 'high').map((b) => b.title);
     }
     cache.set(ws, { at: Date.now(), data });

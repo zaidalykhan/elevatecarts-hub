@@ -1,4 +1,5 @@
 'use client';
+import { stockAlerts, type CatalogRow } from '@/lib/stock';
 import { series as trendSeries } from '@/components/Trend';
 import { TREND_RANGES } from '@/lib/dates';
 import { SetupChecklist } from '@/components/SetupChecklist';
@@ -6,7 +7,7 @@ import { decisionBy, decisionReason } from '@/lib/labels';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle, TrendingUp, PauseCircle, Flame, Target, Package, RefreshCw, ArrowRight, NotebookPen, DollarSign,
+  AlertTriangle, TrendingUp, PauseCircle, Flame, Target, Package, PackageX, RefreshCw, ArrowRight, NotebookPen, DollarSign,
   Wallet, ShoppingBag, Receipt, Gauge, ShieldCheck, History, CalendarClock, Sparkles, Link2,
 } from 'lucide-react';
 import { useSession } from '@/lib/session';
@@ -22,7 +23,7 @@ import { sb } from '@/lib/supabase';
 import type { Creative } from '@/lib/tiktok';
 import { VerdictBadge, actionLabel } from '@/components/Decisions';
 
-const ICON = { pause: PauseCircle, scale: TrendingUp, fatigue: Flame, account: AlertTriangle, pacing: Target, product: Package };
+const ICON = { pause: PauseCircle, scale: TrendingUp, fatigue: Flame, account: AlertTriangle, pacing: Target, product: Package, stock: PackageX };
 const TONE: Record<string, string> = { high: '', medium: 'warn', info: 'info', scale: 'ok' };
 
 export default function Overview({ params }: { params: { ws: string } }) {
@@ -54,7 +55,11 @@ export default function Overview({ params }: { params: { ws: string } }) {
 
   const r = data?.report;
   const t = data?.targets;
-  const brief: BriefItem[] = useMemo(() => (r ? buildBrief(r, t, pulse ? { revenue: pulse.mtd.revenue, spend: pulse.mtd.spend, today: pulse.today } : null) : []), [r, t, pulse]);
+  // Stock from the TikTok catalog (synced every couple of hours) feeds the brief's stock warnings.
+  const [catalog, setCatalog] = useState<CatalogRow[] | null>(null);
+  useEffect(() => { sb().from('hub_products').select('item_group_id, title, quantity, status, gmv_max_status').eq('workspace_id', ws).then(({ data }) => setCatalog((data as CatalogRow[]) || [])); }, [ws]);
+  const stock = useMemo(() => stockAlerts(catalog, r), [catalog, r]);
+  const brief: BriefItem[] = useMemo(() => (r ? buildBrief(r, t, pulse ? { revenue: pulse.mtd.revenue, spend: pulse.mtd.spend, today: pulse.today } : null, stock) : []), [r, t, pulse, stock]);
   const roasT = r ? effectiveRoasTarget(t, r) : 0;
   const cpoT = r ? effectiveCpoTarget(t, r) : 0;
   const series = (k: 'revenue' | 'spend' | 'orders') => (r?.daily || []).map((d) => d[k]);
@@ -127,6 +132,7 @@ export default function Overview({ params }: { params: { ws: string } }) {
                         {edit && b.creative && b.kind === 'pause' && <button className="btn btn-sm btn-danger" onClick={() => setAct({ kind: 'remove_creative', c: b.creative })}>Exclude</button>}
                         {edit && b.creative && b.kind === 'scale' && <button className="btn btn-sm btn-ok" onClick={() => setAct({ kind: 'creative_boost', c: b.creative })}>Boost</button>}
                         {b.kind === 'pause' && !b.creative && <Link className="btn btn-sm" href={`/w/${ws}/gmv?view=pause`}>Review</Link>}
+                        {b.kind === 'stock' && isStaff && <Link className="btn btn-sm" href={`/w/${ws}/profit?stock=1`}>Stock</Link>}
                       </div>
                     );
                   })}

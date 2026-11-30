@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const SYNC_RANGES: RangeKey[] = ['today', 'yesterday', '7d', '14d', '30d', 'mtd'] as RangeKey[];
 /** How often the background sync refreshes each range. */
-export const REFRESH_MIN: Record<string, number> = { today: 5, '7d': 10, '14d': 30, '30d': 30, mtd: 30, yesterday: 180, changelog: 30, catalog: 360 };
+export const REFRESH_MIN: Record<string, number> = { today: 5, '7d': 10, '14d': 30, '30d': 30, mtd: 30, yesterday: 180, changelog: 30, catalog: 120 };
 /** Saved data older than this is not shown; the page loads live instead. */
 export const SERVE_MAX_MIN = 6 * 60;
 
