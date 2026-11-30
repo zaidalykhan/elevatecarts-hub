@@ -42,7 +42,7 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
   const edit = canEdit(ws);
   const shop = workspaces.find((w) => w.id === ws);
   const [rows, setRows] = useState<any[] | null>(null);
-  const [mode, setMode] = useLocal<'board' | 'table'>('hub:creatorsMode', 'board');
+  const [mode, setMode] = useLocal<'board' | 'table'>('hub:creatorsMode', 'table');
   const [q, setQ] = useState('');
   const [form, setForm] = useState<any | null>(null);
   const [open, setOpen] = useState<any | null>(null);
