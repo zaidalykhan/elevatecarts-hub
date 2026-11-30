@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { access, workspaceToken } from '@/lib/supabase-server';
 import { accountToday, dailyTotals } from '@/lib/tiktok';
 import { addDays, monthStart } from '@/lib/dates';
+import { readCached } from '@/lib/reportCache';
+import { unpackReport } from '@/lib/reportPack';
+import { buildBrief } from '@/lib/brief';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -40,7 +43,14 @@ export async function GET(req: Request) {
       spark: rows.filter((r) => r.date > addDays(today, -14)).map((r) => r.revenue),
       sparkSpend: rows.filter((r) => r.date > addDays(today, -14)).map((r) => r.spend),
       targets: t.data || null,
+      urgent: [] as string[],
     };
+    // Same brief as the shop's Overview (7 days), so home health and the Overview always agree.
+    const saved = await readCached(s, ws, '7d').catch(() => null);
+    if (saved) {
+      const brief = buildBrief(unpackReport(saved.report), t.data, { revenue: data.mtd.revenue, spend: data.mtd.spend, today });
+      data.urgent = brief.filter((b) => b.severity === 'high').map((b) => b.title);
+    }
     cache.set(ws, { at: Date.now(), data });
     return NextResponse.json(data);
   } catch (e: any) {

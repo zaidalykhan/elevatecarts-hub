@@ -1,4 +1,5 @@
 'use client';
+import { shortProduct } from '@/lib/productName';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { RefreshCw, Search, Download, ExternalLink, ArrowDown, ArrowUp, Eye, Flame, PauseCircle, TrendingUp, Clapperboard, Gauge, Package, Megaphone, AlertTriangle, SearchX, Rocket, EyeOff, RotateCcw } from 'lucide-react';
@@ -65,8 +66,8 @@ function GmvInner({ ws }: { ws: string }) {
       .sort((a, b) => ((a[sort.k] ?? -1) as number) > ((b[sort.k] ?? -1) as number) ? sort.d : -sort.d);
   }, [tagged, view, q, sort]);
 
-  const Th = ({ k, children }: { k: SortKey; children: React.ReactNode }) => (
-    <th className="num sortable" onClick={() => setSort({ k, d: sort.k === k ? (sort.d === 1 ? -1 : 1) : -1 })}>
+  const Th = ({ k, children, className }: { k: SortKey; children: React.ReactNode; className?: string }) => (
+    <th className={cls('num sortable', className)} onClick={() => setSort({ k, d: sort.k === k ? (sort.d === 1 ? -1 : 1) : -1 })}>
       {children}{sort.k === k && (sort.d === -1 ? <ArrowDown className="icon" style={{ width: 12, display: 'inline', verticalAlign: '-2px' }} /> : <ArrowUp className="icon" style={{ width: 12, display: 'inline', verticalAlign: '-2px' }} />)}
     </th>
   );
@@ -130,7 +131,7 @@ function GmvInner({ ws }: { ws: string }) {
               <table className="t">
                 <thead><tr>
                   <th>Video</th>
-                  <Th k="spend">Spend</Th><Th k="revenue">Revenue</Th><Th k="orders">Orders</Th><Th k="roas">ROAS</Th><Th k="cpo">CPO</Th><Th k="ctr">CTR · CVR</Th><Th k="fatigue">Fatigue</Th>
+                  <Th k="spend">Spend</Th><Th k="revenue">Revenue</Th><Th k="orders">Orders</Th><Th k="roas">ROAS</Th><Th k="cpo" className="hide-md">CPO</Th><Th k="ctr" className="hide-lg">CTR · CVR</Th><Th k="fatigue" className="hide-md">Fatigue</Th>
                   {edit && <th />}
                 </tr></thead>
                 <tbody>
@@ -141,7 +142,7 @@ function GmvInner({ ws }: { ws: string }) {
                         <td>
                           <div className="row" style={{ gap: 10 }}>
                             {c.creator ? <Avatar name={c.creator} src={c.creator_avatar} /> : <span className="thumb" style={{ width: 34, height: 34, borderRadius: '50%' }}>{c.is_card ? <Package className="icon" /> : <Clapperboard className="icon" />}</span>}
-                            <div style={{ minWidth: 0, maxWidth: 280 }}>
+                            <div style={{ minWidth: 0, maxWidth: 240 }}>
                               <div className={cls('cell-main trunc', !c.creator && !c.is_card && 'dim')}>{creativeName(c)}</div>
                               <div className="cell-sub trunc" title={c.title || undefined}>{c.product || c.campaign}</div>
                             </div>
@@ -151,9 +152,9 @@ function GmvInner({ ws }: { ws: string }) {
                         <td className="num">{money(c.revenue)}</td>
                         <td className="num">{num(c.orders)}</td>
                         <td className="num"><RoasPill v={c.roas} target={roasT} /></td>
-                        <td className="num">{c.orders ? money(c.cpo, { cents: true }) : '—'}</td>
-                        <td className="num"><div>{(c.ctr * 100).toFixed(2)}%</div><div className="cell-sub">{(c.cvr * 100).toFixed(2)}%</div></td>
-                        <td className="num"><Meter v={c.fatigue} /></td>
+                        <td className="num hide-md">{c.orders ? money(c.cpo, { cents: true }) : '—'}</td>
+                        <td className="num hide-lg"><div>{(c.ctr * 100).toFixed(2)}%</div><div className="cell-sub">{(c.cvr * 100).toFixed(2)}%</div></td>
+                        <td className="num hide-md"><Meter v={c.fatigue} /></td>
                         {edit && (
                           <td className="num" onClick={(e) => e.stopPropagation()}>
                             {c.is_card ? null : tag === 'excluded'
@@ -188,7 +189,7 @@ function GmvInner({ ws }: { ws: string }) {
               <thead><tr><th>Product</th><th className="num">Spend</th><th className="num">Revenue</th><th className="num">Orders</th><th className="num">ROAS</th><th className="num">CPO</th><th className="num">Share of spend</th>{edit && <th />}</tr></thead>
               <tbody>{r.products.map((p) => (
                 <tr key={p.item_group_id}>
-                  <td><div className="row" style={{ gap: 10 }}>{p.image ? <img className="thumb" src={p.image} alt="" /> : <span className="thumb" />}<div style={{ minWidth: 0, maxWidth: 360 }}><div className="cell-main trunc">{p.name}</div><div className="cell-sub mono">{p.item_group_id}</div></div></div></td>
+                  <td><div className="row" style={{ gap: 10 }}>{p.image ? <img className="thumb" src={p.image} alt="" /> : <span className="thumb" />}<div style={{ minWidth: 0, maxWidth: 360 }}><div className="cell-main trunc" title={p.name}>{shortProduct(p.name)}</div><div className="cell-sub mono">{p.item_group_id}</div></div></div></td>
                   <td className="num">{money(p.spend)}</td><td className="num">{money(p.revenue)}</td><td className="num">{num(p.orders)}</td>
                   <td className="num"><RoasPill v={p.roas} target={roasT} /></td>
                   <td className="num">{p.orders ? money(p.cpo, { cents: true }) : '—'}</td>
@@ -216,7 +217,7 @@ function GmvInner({ ws }: { ws: string }) {
                   <td>{c.bid_type === 'CUSTOM' ? <Badge>Target {c.target_roi}x</Badge> : <Badge>{c.bid_type || 'Max delivery'}</Badge>}</td>
                   <td className="num">{money(c.spend)}</td><td className="num">{money(c.revenue)}</td><td className="num">{num(c.orders)}</td>
                   <td className="num"><RoasPill v={c.roas} target={roasT} /></td>
-                  <td className="num">{c.orders ? money(c.cpo, { cents: true }) : '—'}</td>
+                  <td className="num hide-md">{c.orders ? money(c.cpo, { cents: true }) : '—'}</td>
                   {edit && <td className="num"><div className="row" style={{ justifyContent: 'flex-end' }}>
                     <button className="btn btn-sm" onClick={() => setAct({ kind: 'update_budget', camp: c })}>Budget</button>
                     {c.bid_type === 'CUSTOM' && <button className="btn btn-sm" onClick={() => setAct({ kind: 'update_roi', camp: c })}>ROI target</button>}

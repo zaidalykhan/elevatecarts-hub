@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Upload, Search, LayoutGrid, List, Download, ExternalLink, Users, Zap, DollarSign, PieChart, UserPlus } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
-import { PageHead } from '@/components/Shell';
+import { PageHead, CreatorTabs } from '@/components/Shell';
 import { Card, Empty, Stat, Avatar, Badge, Drawer, DrawerHero, Modal, Skeleton, useLocal } from '@/components/ui';
 import { FormModal, parseTable, type FieldDef } from '@/components/Form';
 import { STAGES, stageLabel, RETAINER_STATUS, SAMPLE_STATUS, label } from '@/lib/constants';
@@ -85,6 +85,7 @@ export default function CreatorsPage({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
+      <CreatorTabs ws={ws} />
       <PageHead kicker="Creators" title="Creator pipeline" sub="Every creator from first message to retainer, with who owns them.">
         <div className="input-icon"><Search className="icon" /><input className="input" style={{ width: 210 }} placeholder="Search handle, tag, owner" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="seg"><button className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')} aria-label="Board"><LayoutGrid className="icon" /></button><button className={mode === 'table' ? 'on' : ''} onClick={() => setMode('table')} aria-label="Table"><List className="icon" /></button></div>

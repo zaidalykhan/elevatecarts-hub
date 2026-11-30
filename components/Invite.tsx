@@ -7,6 +7,13 @@ import { useSession } from '@/lib/session';
 import { Modal } from './ui';
 
 /** Creates the invite, then emails a one-time sign-in link that works on any device. */
+/** Send (or re-send) the sign-in email for an invite. Same branded email as the first invite. */
+export async function sendInviteEmail(email: string) {
+  const c = createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { flowType: 'implicit', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  const r = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/auth/welcome` } });
+  return r.error?.message || null;
+}
+
 export function InviteModal({ ws, wsName, allowTeam, onClose, onDone }: { ws: string | null; wsName?: string; allowTeam: boolean; onClose: () => void; onDone: () => void }) {
   const { toast, profile } = useSession();
   const [email, setEmail] = useState('');

@@ -5,7 +5,7 @@ import { Trophy, Award, Handshake, Ban, Search, ArrowDown, ArrowUp, Info, Extern
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { useGmv } from '@/lib/useGmv';
-import { PageHead } from '@/components/Shell';
+import { PageHead, CreatorTabs } from '@/components/Shell';
 import { Card, Empty, Stat, Avatar, Badge, Skeleton } from '@/components/ui';
 import { buildScorecards, adGmvIndex, type Scorecard } from '@/lib/scorecard';
 import { stageLabel } from '@/lib/constants';
@@ -77,6 +77,7 @@ export default function Scorecards({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
+      <CreatorTabs ws={ws} />
       <PageHead kicker="Creators" title="Creator" highlight="scorecards" sub="Who sells, who delivers on time, and who's worth a retainer. Built from samples, retainers and GMV Max.">
         <div className="input-icon"><Search className="icon" /><input className="input" style={{ width: 220 }} placeholder="Search creator or owner" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </PageHead>

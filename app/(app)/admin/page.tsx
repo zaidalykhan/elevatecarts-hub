@@ -8,7 +8,7 @@ import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
 import { Card, Empty, Badge, Avatar } from '@/components/ui';
 import { FormModal } from '@/components/Form';
-import { InviteModal } from '@/components/Invite';
+import { InviteModal, sendInviteEmail } from '@/components/Invite';
 import { fmtDate } from '@/lib/dates';
 
 export default function AdminPage() {
@@ -148,10 +148,28 @@ export default function AdminPage() {
           ))}
         </Card>
         <Card icon={Mail} tone="warn" title="Pending invites">
-          {invites.length === 0 ? <Empty title="None" /> : invites.map((i) => (
-            <div key={i.id} className="list-item center"><div className="grow"><div className="brief-title">{i.email}</div><div className="brief-detail">{i.role === 'team' ? 'Team' : 'Client'}{i.workspace_id ? ' · ' + (workspaces.find((w) => w.id === i.workspace_id)?.name || '') : ''} · {fmtDate(i.created_at)}</div></div>
-              <button className="btn btn-sm btn-ghost" onClick={async () => { await sb().from('hub_invites').delete().eq('id', i.id); load(); }}>Cancel</button></div>
-          ))}
+          {(() => {
+            // One row per person: an invite can cover several shops. Archived shops are left out.
+            const live = invites.filter((i) => !i.workspace_id || workspaces.some((w) => w.id === i.workspace_id));
+            const by: Record<string, any[]> = {};
+            live.forEach((i) => (by[i.email] ||= []).push(i));
+            const people = Object.entries(by);
+            if (!people.length) return <Empty title="None" />;
+            return people.map(([email, rows]) => {
+              const shops = rows.map((i) => workspaces.find((w) => w.id === i.workspace_id)?.name).filter(Boolean);
+              const days = Math.floor((Date.now() - new Date(rows[rows.length - 1].created_at).getTime()) / 86400000);
+              return (
+                <div key={email} className="list-item center">
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <div className="brief-title">{email}</div>
+                    <div className="brief-detail">{rows[0].role === 'team' ? 'Team' : 'Client'}{shops.length ? ' · ' + shops.join(', ') : ''} · invited {fmtDate(rows[rows.length - 1].created_at)}{days >= 2 ? <span className="down"> · not signed in after {days} days</span> : null}</div>
+                  </div>
+                  <button className="btn btn-sm" onClick={async () => { const err = await sendInviteEmail(email); toast(err ? `Couldn't send: ${err}` : `Sign-in email sent to ${email}`, !!err); }}><Mail className="icon" />Resend email</button>
+                  <button className="btn btn-sm btn-ghost" onClick={async () => { await sb().from('hub_invites').delete().in('id', rows.map((r) => r.id)); load(); }}>Cancel</button>
+                </div>
+              );
+            });
+          })()}
         </Card>
       </div>
 

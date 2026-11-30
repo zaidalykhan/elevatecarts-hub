@@ -4,6 +4,7 @@ import type { Creative, FullReport } from './tiktok';
 import { daysInMonth } from './dates';
 import { creativeName } from './creative';
 import { money } from './format';
+import { shortProduct } from './productName';
 
 export type Targets = { gmv_goal?: number | null; ad_budget?: number | null; roas_target?: number | null; cpo_target?: number | null };
 
@@ -29,7 +30,7 @@ export function effectiveCpoTarget(t: Targets | null | undefined, r: FullReport)
 }
 
 export function classify(c: Creative, roasT: number, cpoT: number): 'pause' | 'scale' | 'watch' | null {
-  if (c.is_card || !c.item_id) return null;
+  if (c.is_card || !c.item_id || c.status === 'EXCLUDED') return null; // already excluded: nothing left to do
   const minSpend = Math.max(cpoT * 1.5, 15);
   if (c.spend >= minSpend && c.orders === 0) return 'pause';
   if (c.spend >= minSpend && c.roas < roasT * 0.6) return 'pause';
@@ -75,7 +76,7 @@ export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: {
   if (pauses.length) {
     const waste = pauses.reduce((a, c) => a + Math.max(0, c.spend - c.revenue / roasT), 0) / days;
     items.push({ kind: 'pause', severity: 'high', title: `${pauses.length} video${pauses.length > 1 ? 's' : ''} burning budget`,
-      detail: `About ${money(waste)}/day spent above what the ${roasT.toFixed(1)}x target allows. Review and exclude.`, impact: waste * 10 });
+      detail: `About ${money(waste)}/day spent above what the ${roasT.toFixed(2)}x target allows. Review and exclude.`, impact: waste * 10 });
   }
   pauses.slice(0, 3).forEach((c) => items.push({ kind: 'pause', severity: 'medium', creative: c,
     title: `Exclude ${creativeName(c)}`,
@@ -91,7 +92,7 @@ export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: {
 
   // Product with spend and weak return
   r.products.filter((p) => p.spend > cpoT * 3 && p.roas < roasT * 0.7).slice(0, 2).forEach((p) => items.push({ kind: 'product', severity: 'medium',
-    title: `${p.name} is under target`, detail: `${p.roas.toFixed(2)}x ROAS on ${money(p.spend)}. Check price, stock and creatives.`, impact: p.spend / days }));
+    title: `${shortProduct(p.name)} is under target`, detail: `${p.roas.toFixed(2)}x ROAS on ${money(p.spend)}. Check price, stock and creatives.`, impact: p.spend / days }));
 
   return items.sort((a, b) => (b.impact || 0) - (a.impact || 0));
 }

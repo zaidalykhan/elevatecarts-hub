@@ -1,4 +1,5 @@
 import type { FullReport, Creative } from './tiktok';
+import { shortProduct } from './productName';
 
 /**
  * A full report repeats campaign and product details on every video row and carries
@@ -21,7 +22,7 @@ export function unpackReport(r: FullReport): FullReport {
   const prod = Object.fromEntries(r.products.map((p) => [p.item_group_id, p]));
   r.creatives = r.creatives.map((c) => {
     const k = camp[c.campaign_id], p = prod[c.item_group_id];
-    return { ...c, campaign: k?.name || '', target_roi: k?.target_roi || 0, bid_type: k?.bid_type || '', product: p && p.name !== p.item_group_id ? p.name : '', product_image: p?.image || null };
+    return { ...c, campaign: k?.name || '', target_roi: k?.target_roi || 0, bid_type: k?.bid_type || '', product: p && p.name !== p.item_group_id ? shortProduct(p.name) : '', product_image: p?.image || null };
   });
   delete (r as any).packed;
   return r;

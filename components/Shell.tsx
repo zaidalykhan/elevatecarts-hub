@@ -56,20 +56,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return <div className="auth-wrap"><img src="/logo.png" alt="" className="loader-logo" /></div>;
   }
 
-  const shopNav: { href: string; label: string; icon: any; exact?: boolean; count?: number; pct?: number | null; section: string }[] = wsId ? [
+  // Related pages share one sidebar item and switch with tabs at the top (SubTabs).
+  const shopNav: { href: string; label: string; icon: any; exact?: boolean; count?: number; pct?: number | null; section: string; also?: string[] }[] = wsId ? [
     { href: `/w/${wsId}`, label: 'Overview', icon: LayoutGrid, exact: true, section: 'Performance' },
     { href: `/w/${wsId}/playbook`, label: 'Growth playbook', icon: MapIcon, pct: pbPct, section: 'Performance' },
     { href: `/w/${wsId}/gmv`, label: 'GMV Max', icon: Gauge, section: 'Performance' },
-    ...(isStaff ? [{ href: `/w/${wsId}/pl`, label: 'P&L', icon: Landmark, section: 'Performance' }, { href: `/w/${wsId}/profit`, label: 'Products & profit', icon: Coins, section: 'Performance' }] : []),
+    ...(isStaff ? [{ href: `/w/${wsId}/profit`, label: 'Profit', icon: Coins, section: 'Performance', also: [`/w/${wsId}/pl`] }] : []),
     { href: `/w/${wsId}/decisions`, label: 'Decision log', icon: History, section: 'Performance' },
     { href: `/w/${wsId}/report`, label: 'Weekly report', icon: FileText, section: 'Performance' },
     { href: `/w/${wsId}/wins`, label: 'Wins', icon: Trophy, section: 'Performance' },
-    { href: `/w/${wsId}/creators`, label: 'Creators', icon: Users, section: 'Creators' },
-    ...(isStaff ? [{ href: `/w/${wsId}/scorecards`, label: 'Scorecards', icon: Award, section: 'Creators' }] : []),
+    { href: `/w/${wsId}/creators`, label: 'Creators', icon: Users, section: 'Creators', also: [`/w/${wsId}/scorecards`] },
     { href: `/w/${wsId}/retainers`, label: 'Retainers', icon: Handshake, section: 'Creators' },
     { href: `/w/${wsId}/samples`, label: 'Samples', icon: Package, section: 'Creators' },
-    { href: `/w/${wsId}/tasks`, label: isStaff ? 'Tasks & SOPs' : 'Updates', icon: CheckSquare, section: 'Work' },
-    { href: `/w/${wsId}/approvals`, label: 'Approvals', icon: ShieldCheck, count: pending, section: 'Work' },
+    { href: `/w/${wsId}/tasks`, label: isStaff ? 'Tasks & approvals' : 'Updates & approvals', icon: CheckSquare, count: pending, section: 'Work', also: [`/w/${wsId}/approvals`] },
     ...(isStaff ? [{ href: `/w/${wsId}/settings`, label: 'Shop settings', icon: Settings, section: 'Work' }] : []),
   ] : [];
 
@@ -81,7 +80,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   ] : [];
 
   const today = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/New_York' }) + ' · US Eastern';
-  const isActive = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(href + '/'));
+  const isActive = (href: string, exact?: boolean, also?: string[]) => (exact ? path === href : path === href || path.startsWith(href + '/') || !!also?.some((a) => path === a || path.startsWith(a + '/')));
   const roleLabel = profile?.agency_role === 'admin' ? 'Admin' : profile?.agency_role === 'team' ? 'Team' : 'Client';
 
   async function signOut() {
@@ -130,7 +129,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {shopNav.map((n: any, i: number) => (
           <div key={n.href}>
           {(i === 0 || shopNav[i - 1].section !== n.section) && <div className="side-section">{n.section}</div>}
-          <Link href={n.href} className={cls('nav-link', isActive(n.href, n.exact) && 'active')}>
+          <Link href={n.href} className={cls('nav-link', isActive(n.href, n.exact, (n as any).also) && 'active')}>
             <n.icon className="icon" />{n.label}{n.count ? <span className="count">{n.count}</span> : n.pct !== undefined && n.pct !== null ? <span className="pct">{n.pct}%</span> : null}
           </Link>
           </div>
@@ -156,10 +155,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <header className="top">
           <button className="btn btn-ghost btn-icon mobile-bar" onClick={() => setOpen(!open)} aria-label="Menu"><Menu className="icon" /></button>
           <div className="crumbs">
-            {ws ? <><span className="trunc">{ws.name}</span><span>/</span><b>{shopNav.find((n) => isActive(n.href, n.exact))?.label || ''}</b></> : <b>{agencyNav.find((n) => isActive(n.href, n.exact))?.label || 'ElevateCarts Hub'}</b>}
+            {ws ? <><span className="trunc">{ws.name}</span><span>/</span><b>{shopNav.find((n) => isActive(n.href, n.exact, n.also))?.label || ''}</b></> : <b>{agencyNav.find((n) => isActive(n.href, n.exact))?.label || 'ElevateCarts Hub'}</b>}
           </div>
           <div className="top-actions">
-            <span className="live-pill" title="Dates follow US Eastern time">{today}</span>
+            <span className="live-pill" title="Dates follow US Eastern time">{today.replace(' · US Eastern', '')}<span className="hide-sm"> · US Eastern</span></span>
           </div>
         </header>
         <div className="page-wrap">{children}</div>
@@ -167,6 +166,33 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {open && <div className="overlay" style={{ zIndex: 55, background: 'rgba(17,17,20,.2)' }} onClick={() => setOpen(false)} />}
     </div>
   );
+}
+
+/** Tabs between pages that share one sidebar item (e.g. Creators | Scorecards). */
+export function SubTabs({ tabs }: { tabs: { href: string; label: string; count?: number }[] }) {
+  const path = usePathname() || '';
+  return (
+    <div className="seg subtabs">
+      {tabs.map((t) => (
+        <Link key={t.href} href={t.href} className={cls(path === t.href && 'on')}>{t.label}{t.count ? <span className="n">{t.count}</span> : null}</Link>
+      ))}
+    </div>
+  );
+}
+
+export function ProfitTabs({ ws }: { ws: string }) {
+  return <SubTabs tabs={[{ href: `/w/${ws}/profit`, label: 'By product' }, { href: `/w/${ws}/pl`, label: 'P&L' }]} />;
+}
+export function CreatorTabs({ ws }: { ws: string }) {
+  const { isStaff } = useSession();
+  if (!isStaff) return null;
+  return <SubTabs tabs={[{ href: `/w/${ws}/creators`, label: 'Pipeline' }, { href: `/w/${ws}/scorecards`, label: 'Scorecards' }]} />;
+}
+export function WorkTabs({ ws }: { ws: string }) {
+  const { isStaff } = useSession();
+  const [pending, setPending] = useState(0);
+  useEffect(() => { sb().from('hub_approvals').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).eq('status', 'pending').then(({ count }) => setPending(count || 0)); }, [ws]);
+  return <SubTabs tabs={[{ href: `/w/${ws}/tasks`, label: isStaff ? 'Tasks & SOPs' : 'Updates' }, { href: `/w/${ws}/approvals`, label: 'Approvals', count: pending }]} />;
 }
 
 export function PageHead({ kicker, title, highlight, sub, children }: { kicker?: string; title: React.ReactNode; highlight?: string; sub?: React.ReactNode; children?: React.ReactNode }) {

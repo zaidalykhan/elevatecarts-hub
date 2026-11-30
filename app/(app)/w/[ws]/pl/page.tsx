@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { Landmark, Wallet, TrendingUp, Percent, RefreshCw, Settings2, Plus, Trash2, Info, ShoppingBag, CalendarDays } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
-import { PageHead } from '@/components/Shell';
+import { PageHead, ProfitTabs } from '@/components/Shell';
 import { Card, Empty, Stat, Badge, Skeleton } from '@/components/ui';
 import { money, roas, cls } from '@/lib/format';
 import { addDays, fmtDate, monthStart, todayIn } from '@/lib/dates';
+import { TTS_LIVE } from '@/lib/flags';
 import { DEFAULTS, compute, n, observed, pct, periodRange, type Day, type Period, type Settings } from '@/lib/pl';
 
 export default function PlPage({ params }: { params: { ws: string } }) {
@@ -78,10 +79,17 @@ export default function PlPage({ params }: { params: { ws: string } }) {
   if (!tshop) {
     return (
       <div className="page">
+      <ProfitTabs ws={ws} />
         <PageHead kicker={shop?.name} title="P&L" sub="Profit and loss from real TikTok Shop orders and settlements." />
-        <Card pad><Empty icon={ShoppingBag} title="Connect TikTok Shop first" action={<Link className="btn btn-primary" href={`/w/${ws}/settings#tiktok-shop`}>Go to Shop settings</Link>}>
-          The P&L reads orders, TikTok fees, creator commissions and payouts straight from TikTok Shop. The shop owner authorizes it once from their main Seller Center account.
-        </Empty></Card>
+        <Card pad>{TTS_LIVE ? (
+          <Empty icon={ShoppingBag} title="Connect TikTok Shop first" action={<Link className="btn btn-primary" href={`/w/${ws}/settings#tiktok-shop`}>Go to Shop settings</Link>}>
+            The P&L reads orders, TikTok fees, creator commissions and payouts straight from TikTok Shop. The shop owner authorizes it once from their main Seller Center account.
+          </Empty>
+        ) : (
+          <Empty icon={ShoppingBag} title="Full P&L is coming" action={<Link className="btn btn-primary" href={`/w/${ws}/profit`}>See profit by product</Link>}>
+            The full P&L needs order and settlement data from TikTok Shop. ElevateCarts&apos; TikTok Shop API access is still being approved, so there&apos;s nothing to connect yet. Until then, the By product tab estimates profit from GMV Max sales and your product costs.
+          </Empty>
+        )}</Card>
       </div>
     );
   }
@@ -109,6 +117,7 @@ export default function PlPage({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
+      <ProfitTabs ws={ws} />
       <PageHead kicker={shop?.name} title="P&L" sub={`Real orders and TikTok settlements, ${fmtDate(start)} to ${fmtDate(end, true)}`}>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <div className="seg">

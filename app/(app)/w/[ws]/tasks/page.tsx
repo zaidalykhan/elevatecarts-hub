@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Check, BookOpen, ListChecks, ClipboardList } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
-import { PageHead } from '@/components/Shell';
+import { PageHead, WorkTabs } from '@/components/Shell';
 import { Card, Empty, Skeleton, Badge, Ring } from '@/components/ui';
 import { FormModal, type FieldDef } from '@/components/Form';
 import { TaskList, TASK_FIELDS } from '@/components/TaskList';
@@ -79,6 +79,7 @@ export default function TasksPage({ params }: { params: { ws: string } }) {
   if (!isStaff) {
     return (
       <div className="page">
+      <WorkTabs ws={ws} />
         <PageHead kicker="Updates" title="What the team is working on" />
         <Card>{!tasks ? <div className="card-pad"><Skeleton h={120} /></div> : <TaskList tasks={tasks} edit={false} onChange={load} />}</Card>
       </div>
@@ -87,6 +88,7 @@ export default function TasksPage({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
+      <WorkTabs ws={ws} />
       <PageHead kicker="Tasks & SOPs" title="Team work for this shop" sub="Daily checklists reset every day. Weekly ones reset on Monday.">
         {edit && <button className="btn" onClick={() => setSopForm({ cadence: 'daily', scope: 'shop' })}><BookOpen className="icon" />New checklist</button>}
         {edit && <button className="btn btn-primary" onClick={() => setForm({ priority: 'normal', status: 'todo' })}><Plus className="icon" />Add task</button>}

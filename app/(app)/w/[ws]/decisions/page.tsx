@@ -1,4 +1,5 @@
 'use client';
+import { decisionBy, decisionReason } from '@/lib/labels';
 import { useEffect, useMemo, useState } from 'react';
 import { NotebookPen, Eye, EyeOff, History, CheckCircle2, XCircle, Hourglass } from 'lucide-react';
 import { sb } from '@/lib/supabase';
@@ -60,16 +61,17 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
               <ActionIcon a={d.action} />
               <div className="grow" style={{ minWidth: 0 }}>
                 <div className="row wrap" style={{ gap: 8 }}>
-                  <span className="brief-title">{actionLabel(d.action)}</span>
+                  <span className="brief-title">{d.action === 'tiktok_change' && d.reason ? decisionReason(d.reason) : actionLabel(d.action)}</span>
                   {d.entity_name && <span className="muted trunc" style={{ maxWidth: 420 }}>{d.entity_name}</span>}
                   {d.source === 'tiktok' && <Badge tone="info" plain>From TikTok</Badge>}
                 </div>
                 <div className="brief-detail">
-                  {new Date(d.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {d.created_by_name || 'Team'}
+                  {new Date(d.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · <span title={decisionBy(d.created_by_name).title}>{decisionBy(d.created_by_name).text}</span>
                   {d.params?.budget_from ? ` · budget ${money(d.params.budget_from)} → ${money(d.params.budget)}` : d.params?.budget ? ` · ${money(d.params.budget)} budget` : ''}{d.params?.hours ? ` for ${d.params.hours}h` : ''}{d.params?.roas_bid_from ? ` · target ${d.params.roas_bid_from}x → ${d.params.roas_bid}x` : d.params?.roas_bid ? ` · target ${d.params.roas_bid}x` : ''}
                   {d.before ? ` · before: ${roas(d.before.roas)} ROAS on ${money(d.before.spend)} over ${d.before.days}d` : ''}
                 </div>
-                {d.reason && <div className="note-box mt8">{d.reason}</div>}
+                {/* TikTok imports: the budget/target change is already shown above, so only show other wording */}
+                {d.reason && !(d.source === 'tiktok' && (d.action === 'tiktok_change' || d.params?.budget_from || d.params?.roas_bid_from)) && <div className="note-box mt8">{decisionReason(d.reason)}</div>}
                 {d.api_error && <div className="small down mt8">TikTok error: {d.api_error}</div>}
                 {d.check_3d && <div className="mt8"><ImpactLine c={d.check_3d} /></div>}
                 {d.check_7d && <div className="mt8"><ImpactLine c={d.check_7d} /></div>}

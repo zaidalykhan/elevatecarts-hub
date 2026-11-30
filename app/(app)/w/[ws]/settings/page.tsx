@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { TTS_LIVE } from '@/lib/flags';
 import { UserPlus, Trash2, Target, Users, Link2, Store, AtSign, ShoppingBag, Copy } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
 import { Card, Badge, Empty, Avatar } from '@/components/ui';
-import { InviteModal } from '@/components/Invite';
+import { InviteModal, sendInviteEmail } from '@/components/Invite';
 import { ImageUpload, ShopMark } from '@/components/ImageUpload';
 import { addDays, monthStart, opsToday, fmtDate } from '@/lib/dates';
 import { money } from '@/lib/format';
@@ -121,6 +122,7 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
                 <div key={i.id} className="list-item center">
                   <Avatar name={i.email} /><div className="grow"><div className="brief-title">{i.email}</div><div className="brief-detail">Invited {fmtDate(i.created_at)}, hasn&apos;t signed in yet</div></div>
                   <Badge>{i.role === 'team' ? 'Team' : 'Client'} · pending</Badge>
+                  {edit && <button className="btn btn-sm" onClick={async () => { const err = await sendInviteEmail(i.email); toast(err ? `Couldn't send: ${err}` : `Sign-in email sent to ${i.email}`, !!err); }}>Resend</button>}
                   {isAdmin && <button className="btn btn-ghost btn-icon btn-sm" onClick={() => cancelInvite(i.id)} aria-label="Cancel invite"><Trash2 className="icon" /></button>}
                 </div>
               ))}
@@ -144,6 +146,8 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
               <button className="btn btn-sm" onClick={copyShopLink}><Copy className="icon" />Link for owner</button>
               {isAdmin && <button className="btn btn-ghost btn-sm" onClick={disconnectShop}>Disconnect</button>}
             </div>
+          ) : !TTS_LIVE ? (
+            <p className="muted" style={{ margin: 0 }}>Not available yet. ElevateCarts&apos; TikTok Shop API access is still being approved, so there&apos;s nothing for the brand to authorize. This card will turn on once it&apos;s approved.</p>
           ) : (
             <div>
               <p className="muted" style={{ margin: '0 0 12px' }}>Not connected. If you&apos;re logged in to this shop&apos;s <b>main</b> Seller Center account in this browser, click Connect. Otherwise copy the link and send it to the brand owner; it brings them to TikTok and back.</p>
@@ -191,7 +195,11 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
               {isAdmin && advertisers.length ? (
                 <select className="select" value={details.advertiser_id} onChange={(e) => { const a = advertisers.find((x) => x.advertiser_id === e.target.value); setDetails({ ...details, advertiser_id: e.target.value, store_id: details.store_id || a?.store_id || '' }); }}>
                   <option value="">Not linked</option>
-                  {advertisers.map((a) => <option key={a.advertiser_id} value={a.advertiser_id}>{a.legacy_name ? `${a.legacy_name} · ` : ''}{a.advertiser_id}</option>)}
+                  {advertisers.map((a) => {
+                    // Accounts already linked to another shop are shown but can't be picked by mistake.
+                    const other = workspaces.find((w) => w.id !== ws && w.advertiser_id === a.advertiser_id);
+                    return <option key={a.advertiser_id} value={a.advertiser_id} disabled={!!other}>{a.legacy_name ? `${a.legacy_name} · ` : ''}{a.advertiser_id}{other ? ` (used by ${other.name})` : ''}</option>;
+                  })}
                 </select>
               ) : <input className="input mono" value={details.advertiser_id} disabled={!isAdmin} onChange={(e) => setDetails({ ...details, advertiser_id: e.target.value })} />}
             </div>

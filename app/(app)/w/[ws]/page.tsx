@@ -1,4 +1,6 @@
 'use client';
+import { SetupChecklist } from '@/components/SetupChecklist';
+import { decisionBy, decisionReason } from '@/lib/labels';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -78,17 +80,11 @@ export default function Overview({ params }: { params: { ws: string } }) {
       )}
       {error && <div className="alert err" style={{ marginBottom: 16 }}><AlertTriangle className="icon" /><span>{error.includes('permission') ? 'TikTok access for this ad account has expired. An admin can reconnect it in Shop settings.' : error}</span></div>}
 
-      {shop.advertiser_id && r && !t && edit && (
-        <div className="banner">
-          <span className="chip-icon"><Target className="icon" /></span>
-          <div className="grow"><b>No targets for this month yet.</b> <span className="muted">Set a GMV goal, budget, ROAS and CPO so the brief, pacing and shop health measure against your numbers.</span></div>
-          <Link href={`/w/${ws}/settings`} className="btn btn-primary btn-sm">Set targets<ArrowRight className="icon" /></Link>
-        </div>
-      )}
+      {isStaff && edit && r && <SetupChecklist ws={ws} hasTargets={!!t} />}
 
       {shop.advertiser_id && (
         <>
-          <div className="grid g5">
+          <div className="grid g5 stats-m2">
             {loading && !r ? Array.from({ length: 5 }).map((_, i) => <div key={i} className="card stat"><Skeleton h={12} w="50%" /><div style={{ height: 14 }} /><Skeleton h={30} w="70%" /><div style={{ height: 30 }} /></div>) : r && (
               <>
                 <Stat night label="Revenue" icon={DollarSign} value={money(r.totals.revenue)} delta={change(r.totals.revenue, r.prevTotals.revenue)} foot="vs prior period" spark={series('revenue')} />
@@ -169,8 +165,8 @@ export default function Overview({ params }: { params: { ws: string } }) {
                   side.decisions.map((d) => (
                     <div className="list-item center" key={d.id}>
                       <div className="grow" style={{ minWidth: 0 }}>
-                        <div className="li-title trunc">{actionLabel(d.action)}{d.entity_name ? ': ' + d.entity_name : ''}</div>
-                        <div className="li-meta">{fmtDate(d.created_at)} · {d.created_by_name || 'Team'}</div>
+                        <div className="li-title trunc">{d.action === 'tiktok_change' && d.reason ? decisionReason(d.reason) : actionLabel(d.action)}{d.entity_name ? ': ' + d.entity_name : ''}</div>
+                        <div className="li-meta">{fmtDate(d.created_at)} · <span title={decisionBy(d.created_by_name).title}>{decisionBy(d.created_by_name).text}</span></div>
                       </div>
                       <VerdictBadge d={d} />
                     </div>

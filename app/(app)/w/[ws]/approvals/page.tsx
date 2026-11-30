@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Check, X, ShieldCheck, History, Handshake, Wallet, Package, FileQuestion } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
-import { PageHead } from '@/components/Shell';
+import { PageHead, WorkTabs } from '@/components/Shell';
 import { Card, Empty, Badge, Skeleton, Modal } from '@/components/ui';
 import { FormModal, type FieldDef } from '@/components/Form';
 import { money } from '@/lib/format';
@@ -47,6 +47,7 @@ export default function ApprovalsPage({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
+      <WorkTabs ws={ws} />
       <PageHead kicker="Approvals" title="Decisions that need a yes" sub={edit ? 'Retainers and spend the client signs off on before the team goes ahead.' : 'Approve or decline. The team is notified in the Hub.'}>
         {edit && <button className="btn btn-primary" onClick={() => setForm(true)}><Plus className="icon" />Request approval</button>}
       </PageHead>

@@ -1,10 +1,11 @@
 'use client';
+import { shortProduct } from '@/lib/productName';
 import { useEffect, useMemo, useState } from 'react';
 import { Coins, Package, Wallet, AlertTriangle, Search, Info } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { useGmv } from '@/lib/useGmv';
-import { PageHead } from '@/components/Shell';
+import { PageHead, ProfitTabs } from '@/components/Shell';
 import { Card, Empty, Stat, Badge, Skeleton, RoasPill } from '@/components/ui';
 import { RangePicker } from '@/components/RangePicker';
 import { money, roas, cls } from '@/lib/format';
@@ -127,6 +128,7 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
   const loading = cat === null || !data;
   return (
     <div className="page">
+      <ProfitTabs ws={ws} />
       <PageHead kicker={shop?.name} title="Products & profit" sub="What each product actually makes after product cost, TikTok fees and ad spend.">
         <RangePicker value={range} onChange={setRange} />
       </PageHead>
@@ -149,20 +151,20 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
         ) : (
           <div className="table-wrap"><table className="t">
             <thead><tr>
-              <th>Product</th><th className="num">Price</th><th className="num">Stock</th><th className="num">Unit cost</th>
-              <th className="num">Revenue</th><th className="num">Spend</th><th className="num">ROAS</th><th className="num">Break-even</th><th className="num">Est. profit</th>
+              <th>Product</th><th className="num hide-lg">Price</th><th className="num hide-md">Stock</th><th className="num">Unit cost</th>
+              <th className="num">Revenue</th><th className="num">Spend</th><th className="num">ROAS</th><th className="num hide-md">Break-even</th><th className="num">Est. profit</th>
             </tr></thead>
             <tbody>{list.map((r) => (
               <tr key={r.gid}>
                 <td><div className="row" style={{ gap: 10, minWidth: 0 }}>
                   {r.image ? <img src={r.image} alt="" width={36} height={36} style={{ borderRadius: 8, objectFit: 'cover', flex: 'none' }} /> : <span className="thumb-ph" />}
                   <div style={{ minWidth: 0 }}>
-                    <div className="cell-main trunc" style={{ maxWidth: 320 }} title={r.title}>{r.title}</div>
+                    <div className="cell-main trunc" style={{ maxWidth: 260 }} title={r.title}>{shortProduct(r.title)}</div>
                     <div className="cell-sub">{r.inGmv === 'in' ? <Badge tone="ok" plain>In GMV Max</Badge> : r.inGmv === 'out' ? <Badge tone="warn" plain>Not in GMV Max</Badge> : <Badge plain>Not available for ads</Badge>}</div>
                   </div>
                 </div></td>
-                <td className="num">{r.minP == null ? '—' : r.minP === r.maxP ? money(r.minP, { cents: true }) : `${money(r.minP, { cents: true })}–${money(r.maxP || 0, { cents: true })}`}</td>
-                <td className={cls('num', r.stock !== null && r.stock < 20 && 'down')}>{r.stock ?? '—'}</td>
+                <td className="num hide-lg">{r.minP == null ? '—' : r.minP === r.maxP ? money(r.minP, { cents: true }) : `${money(r.minP, { cents: true })}–${money(r.maxP || 0, { cents: true })}`}</td>
+                <td className={cls('num hide-md', r.stock !== null && r.stock < 20 && 'down')}>{r.stock ?? '—'}</td>
                 <td className="num">{edit ? (
                   <input className="input input-sm num" style={{ width: 84 }} inputMode="decimal" placeholder="$0.00"
                     value={draft[r.gid] ?? (r.cost ?? '')} onChange={(e) => setDraft((d) => ({ ...d, [r.gid]: e.target.value }))}
@@ -172,7 +174,7 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
                 <td className="num">{money(r.revenue)}</td>
                 <td className="num">{money(r.spend)}</td>
                 <td className="num">{r.spend ? <RoasPill v={r.roas} target={r.breakEven && isFinite(r.breakEven) ? r.breakEven : 2} /> : '—'}</td>
-                <td className="num">{r.breakEven == null ? <span className="dim">—</span> : isFinite(r.breakEven) ? roas(r.breakEven) : <span className="down">Never</span>}</td>
+                <td className="num hide-md">{r.breakEven == null ? <span className="dim">—</span> : isFinite(r.breakEven) ? roas(r.breakEven) : <span className="down">Never</span>}</td>
                 <td className={cls('num', r.profit != null && (r.profit < 0 ? 'down' : 'up'))} style={{ fontWeight: 600 }}>{r.profit == null ? <span className="dim">—</span> : money(r.profit)}</td>
               </tr>
             ))}</tbody>

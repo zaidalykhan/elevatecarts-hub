@@ -1,4 +1,6 @@
 'use client';
+import { shortProduct } from '@/lib/productName';
+import { decisionReason } from '@/lib/labels';
 import { useEffect, useState } from 'react';
 import { RefreshCw, Send, Printer, DollarSign, Wallet, Gauge, ShoppingBag, Receipt, Trophy, Users, History, FileText, Sparkles } from 'lucide-react';
 import { sb } from '@/lib/supabase';
@@ -60,7 +62,7 @@ export default function ReportPage({ params }: { params: { ws: string } }) {
         <Card><Empty icon={FileText} title="No report yet" action={edit ? <button className="btn btn-primary" onClick={() => generate(false)}>Build last week&apos;s report</button> : null}>The first report is created next Monday.</Empty></Card>
       ) : (
         <div className="stack">
-          {sel.summary && <Card night icon={Sparkles} title="The week in one paragraph" sub={sel.sent_at ? `Emailed to the client ${fmtDate(sel.sent_at, true)}` : 'Not emailed yet'} pad><p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--text)' }}>{sel.summary.replace(/^[^:]+: /, '')}</p></Card>}
+          {sel.summary && <Card night icon={Sparkles} title="The week in one paragraph" sub={sel.sent_at ? `Emailed to the client ${fmtDate(sel.sent_at, true)}` : 'Not emailed yet'} pad><p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--text)' }}>{shop && sel.summary.startsWith(shop.name + ': ') ? sel.summary.slice(shop.name.length + 2) : sel.summary}</p></Card>}
           <div className="grid g5">
             <Stat icon={DollarSign} label="GMV Max revenue" value={money(d.gmv.revenue)} delta={change(d.gmv.revenue, d.prev.revenue)} foot="vs week before" />
             <Stat icon={Wallet} label="Ad spend" value={money(d.gmv.spend)} delta={change(d.gmv.spend, d.prev.spend)} deltaGoodWhenUp={false} foot="vs week before" />
@@ -68,23 +70,34 @@ export default function ReportPage({ params }: { params: { ws: string } }) {
             <Stat icon={ShoppingBag} label="Orders" value={num(d.gmv.orders)} delta={change(d.gmv.orders, d.prev.orders)} foot="vs week before" />
             <Stat icon={Receipt} label="Cost per order" value={money(d.gmv.cpo, { cents: true })} foot={`was ${money(d.prev.cpo, { cents: true })}`} />
           </div>
-          <div className="grid g2">
-            <Card icon={Trophy} title="Top videos" sub="By revenue this week">
-              {d.top.length === 0 ? <Empty title="No video sales this week" /> : d.top.map((x: any, i: number) => (
-                <div key={i} className="list-item center"><span className="num-font" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--text-dim)' }}>{i + 1}</span><Avatar name={x.creator || 'V'} /><div className="grow" style={{ minWidth: 0 }}><div className="brief-title trunc">{x.creator || 'Unattributed video'}</div><div className="brief-detail trunc">{x.product}</div></div><div style={{ textAlign: 'right' }}><b>{money(x.revenue)}</b><div className="small dim">{x.orders} orders · {roas(x.roas)}</div></div></div>
-              ))}
-            </Card>
-            <Card icon={Users} title="Creator program" sub="What the creator team delivered" pad>
-              <div className="grid g2" style={{ gap: 18 }}>
-                {[['Creators added', d.stats.creators_added], ['Selling now', d.stats.active_creators], ['Active retainers', d.stats.active_retainers], ['Retainer videos posted', d.stats.posted], ['Samples shipped', d.stats.samples_shipped], ['Sample cost', money(d.stats.sample_cost)]].map(([l, v]) => (
-                  <div key={l as string}><div className="small dim">{l}</div><div className="stat-value" style={{ fontSize: 22 }}>{v ?? 0}</div></div>
+          {(() => {
+            const creatorStats: [string, number | string][] = [['Creators added', d.stats.creators_added], ['Selling now', d.stats.active_creators], ['Active retainers', d.stats.active_retainers], ['Retainer videos posted', d.stats.posted], ['Samples shipped', d.stats.samples_shipped], ['Sample cost', money(d.stats.sample_cost || 0)]];
+            // The creator section only shows once the shop tracks creators in the Hub; a row of zeros reads as "nothing happened".
+            const hasCreatorData = ['creators_added', 'active_creators', 'active_retainers', 'posted', 'samples_shipped'].some((k) => Number(d.stats[k]) > 0);
+            const top = (
+              <Card icon={Trophy} title="Top videos" sub="By revenue this week">
+                {d.top.length === 0 ? <Empty title="No video sales this week" /> : d.top.map((x: any, i: number) => (
+                  <div key={i} className="list-item center"><span className="num-font" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--text-dim)' }}>{i + 1}</span><Avatar name={x.creator || 'V'} /><div className="grow" style={{ minWidth: 0 }}><div className="brief-title trunc">{x.creator || 'Unattributed video'}</div><div className="brief-detail trunc">{shortProduct(x.product)}</div></div><div style={{ textAlign: 'right' }}><b>{money(x.revenue)}</b><div className="small dim">{x.orders} orders · {roas(x.roas)}</div></div></div>
                 ))}
+              </Card>
+            );
+            if (!hasCreatorData) return <>{top}{edit && <p className="small dim">The creator program section appears in the report once creators, retainers or samples are tracked for this shop.</p>}</>;
+            return (
+              <div className="grid g2">
+                {top}
+                <Card icon={Users} title="Creator program" sub="What the creator team delivered" pad>
+                  <div className="grid g2" style={{ gap: 18 }}>
+                    {creatorStats.map(([l, v]) => (
+                      <div key={l}><div className="small dim">{l}</div><div className="stat-value" style={{ fontSize: 22 }}>{v ?? 0}</div></div>
+                    ))}
+                  </div>
+                </Card>
               </div>
-            </Card>
-          </div>
+            );
+          })()}
           <Card icon={History} title="What we changed" sub={`${decisions.length} logged this week`}>
             {decisions.length === 0 ? <Empty title="No changes logged this week" /> : decisions.map((x) => (
-              <div key={x.id} className="brief-item"><div className="grow" style={{ minWidth: 0 }}><div className="brief-title trunc">{actionLabel(x.action)}{x.entity_name ? ': ' + x.entity_name : ''}</div><div className="brief-detail">{fmtDate(x.created_at)}{x.reason ? ' · ' + x.reason : ''}</div></div><VerdictBadge d={x} /></div>
+              <div key={x.id} className="brief-item"><div className="grow" style={{ minWidth: 0 }}><div className="brief-title trunc">{actionLabel(x.action)}{x.entity_name ? ': ' + x.entity_name : ''}</div><div className="brief-detail">{fmtDate(x.created_at)}{x.reason ? ' · ' + decisionReason(x.reason) : ''}</div></div><VerdictBadge d={x} /></div>
             ))}
           </Card>
           {d.stats.decisions > 0 && <p className="small dim">Results are measured by comparing the days after each change with the same number of days before it. <Badge tone="ok">Worked</Badge> means ROAS improved by 5% or more.</p>}

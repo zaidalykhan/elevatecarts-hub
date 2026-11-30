@@ -21,27 +21,27 @@ type Pulse = {
   spark: number[];
   sparkSpend?: number[];
   targets: { gmv_goal?: number; roas_target?: number; ad_budget?: number } | null;
+  urgent?: string[];
   error?: string;
 };
 
-function health(p: Pulse | undefined): { tone: 'ok' | 'warn' | 'no' | 'dim'; label: string } {
+function health(p: Pulse | undefined): { tone: 'ok' | 'warn' | 'no' | 'dim'; label: string; why?: string } {
   if (!p) return { tone: 'dim', label: 'Loading' };
-  if (p.error) return { tone: 'no', label: 'Not connected' };
-  const rt = p.targets?.roas_target;
-  const goal = p.targets?.gmv_goal;
-  let score = 0;
-  if (rt && p.last7.roas < rt * 0.9) score += 2;
-  else if (rt && p.last7.roas < rt) score += 1;
-  if (goal) {
-    const day = Number(p.today.slice(8, 10));
-    const expected = (goal * day) / daysInMonth(p.today);
-    if (p.mtd.revenue < expected * 0.85) score += 2;
-    else if (p.mtd.revenue < expected * 0.97) score += 1;
-  }
+  if (p.error) return { tone: 'no', label: 'Not connected', why: p.error };
+  const urgent = p.urgent || [];
   const c = change(p.last7.revenue, p.prev7.revenue);
-  if (c !== null && c < -20) score += 1;
-  if (!rt && !goal) return { tone: 'dim', label: 'Set targets' };
-  return score >= 3 ? { tone: 'no', label: 'Needs attention' } : score >= 1 ? { tone: 'warn', label: 'Watch' } : { tone: 'ok', label: 'On track' };
+  const goal = p.targets?.gmv_goal;
+  let behind = false;
+  if (goal) {
+    const expected = (goal * Number(p.today.slice(8, 10))) / daysInMonth(p.today);
+    behind = p.mtd.revenue < expected * 0.85;
+  }
+  if (urgent.length || (c !== null && c <= -40) || behind) {
+    const why = urgent[0] || (c !== null && c <= -40 ? `Sales down ${Math.abs(Math.round(c))}% vs the prior 7 days` : 'Behind the monthly goal');
+    return { tone: 'no', label: urgent.length > 1 ? `${urgent.length} urgent` : 'Needs attention', why };
+  }
+  if (c !== null && c <= -20) return { tone: 'warn', label: 'Watch', why: `Sales down ${Math.abs(Math.round(c))}% vs the prior 7 days` };
+  return { tone: 'ok', label: 'On track' };
 }
 
 function ShopCard({ w, p, tasks, pb }: { w: Workspace; p?: Pulse; tasks: number; pb?: { pct: number; phase: string; n: number; overdue: number } }) {
@@ -62,7 +62,7 @@ function ShopCard({ w, p, tasks, pb }: { w: Workspace; p?: Pulse; tasks: number;
             <div className="small dim trunc">{pb ? <>Phase {pb.n} · {pb.phase} · <b style={{ color: 'var(--text)' }}>{Math.round(pb.pct * 100)}%</b>{pb.overdue ? <span className="down"> · {pb.overdue} overdue</span> : null}</> : 'Playbook not started'}</div>
           </div>
         </div>
-        <span className={cls('badge', h.tone === 'ok' ? 'ok' : h.tone === 'no' ? 'no' : h.tone === 'warn' ? 'warn' : '')}>{h.label}</span>
+        <span title={h.why} className={cls('badge', h.tone === 'ok' ? 'ok' : h.tone === 'no' ? 'no' : h.tone === 'warn' ? 'warn' : '')}>{h.label}</span>
       </div>
       {!p ? (
         <div className="stack mt16" style={{ gap: 10 }}><Skeleton h={30} w="55%" /><Skeleton h={40} /><Skeleton h={10} /></div>
@@ -139,13 +139,17 @@ export default function Home() {
   const spend7 = vals.reduce((a, p) => a + p.last7.spend, 0);
   const mtd = vals.reduce((a, p) => a + p.mtd.revenue, 0);
   const order = { no: 0, warn: 1, ok: 2, dim: 3 } as const;
-  const sorted = [...workspaces].sort((a, b) => order[health(pulse[a.id]).tone] - order[health(pulse[b.id]).tone]);
-  const hello = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening';
+  const drop = (w: Workspace) => { const p = pulse[w.id]; return p && !p.error ? change(p.last7.revenue, p.prev7.revenue) ?? 0 : 0; };
+  const sorted = [...workspaces].sort((a, b) => order[health(pulse[a.id]).tone] - order[health(pulse[b.id]).tone] || drop(a) - drop(b));
+  // Greet by the Hub's working clock (US Eastern, same as the header), not whatever the device says.
+  const hr = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  const hello = hr < 5 ? 'Hello' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
 
     const sumSeries = (key: 'spark' | 'sparkSpend') => { const arr = vals.filter((p) => p[key]?.length); if (!arr.length) return []; const n = Math.max(...arr.map((p) => p[key]!.length)); return Array.from({ length: n }, (_, i) => arr.reduce((a, p) => a + (p[key]![i] || 0), 0)); };
   const goalSum = vals.reduce((a, p) => a + Number(p.targets?.gmv_goal || 0), 0);
   const goalMtd = vals.filter((p) => p.targets?.gmv_goal).reduce((a, p) => a + p.mtd.revenue, 0);
   const attention = workspaces.filter((w) => health(pulse[w.id]).tone === 'no').length;
+  const loadingAll = workspaces.some((w) => !pulse[w.id]);
 
   return (
     <div className="page">
@@ -154,7 +158,7 @@ export default function Home() {
         {isAdmin && <Link href="/admin" className="btn btn-primary"><Plus className="icon" />Add shop</Link>}
       </PageHead>
 
-      <div className="grid g4">
+      <div className="grid g4 stats-m2">
         <Stat night label="GMV Max revenue · 7 days" icon={TrendingUp} value={money(total7)} delta={change(total7, totalPrev7)} foot={`across ${vals.length} shops`} spark={sumSeries('spark')} />
         <Stat label="Ad spend · 7 days" icon={Wallet} value={money(spend7)} foot={<>Blended <b style={{ color: 'var(--text)' }}>{roas(spend7 ? total7 / spend7 : 0)}</b> ROAS</>} spark={sumSeries('sparkSpend')} sparkColor="#111114" />
         <div className="card stat">
@@ -165,10 +169,10 @@ export default function Home() {
         </div>
         <div className="card stat">
           <div className="stat-label"><span>Shop health</span><span className="chip-icon sm"><AlertTriangle className="icon" /></span></div>
-          <div className="stat-value">{attention ? <span className="down">{attention}</span> : <span className="up">All clear</span>}</div>
+          <div className="stat-value">{loadingAll ? '…' : attention ? <span className="down">{attention}</span> : <span className="up">All clear</span>}</div>
           <div className="stat-foot">{attention ? `of ${workspaces.length} shops need attention` : `${workspaces.length} shops checked`}</div>
           <div className="row wrap" style={{ marginTop: 'auto', gap: 6 }}>
-            {workspaces.map((w) => { const h = health(pulse[w.id]); return <span key={w.id} className="badge plain" title={h.label} style={{ gap: 6 }}><span className={cls('dot', h.tone)} />{w.name.split(' ')[0]}</span>; })}
+            {workspaces.map((w) => { const h = health(pulse[w.id]); return <span key={w.id} className="badge plain" title={h.why || h.label} style={{ gap: 6 }}><span className={cls('dot', h.tone)} />{w.name.split(' ')[0]}</span>; })}
           </div>
         </div>
       </div>
