@@ -16,7 +16,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // One shared throttle per advertiser: caps requests per second and, when TikTok says
 // "Too many requests", pauses every worker together instead of each one hammering on.
 const gates = new Map<string, { next: number; coolUntil: number }>();
-const MIN_GAP_MS = 60; // ~16 requests/second: app is on Advanced (20 QPS shared across the app), leaves headroom
+const MIN_GAP_MS = 40; // ~25 requests/second: app is on Premium (30 QPS shared across the app), leaves headroom
 async function gate(key: string) {
   const g = gates.get(key) || { next: 0, coolUntil: 0 };
   gates.set(key, g);
