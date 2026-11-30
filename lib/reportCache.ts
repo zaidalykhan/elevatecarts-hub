@@ -28,8 +28,8 @@ export async function readCached(s: SupabaseClient, ws: string, range: string) {
 export async function syncOne(conn: Conn, ws: string, range: RangeKey | 'changelog', deadline: number, first = false) {
   const { tz, today } = await accountToday(conn);
   if (range === 'changelog') {
-    // Changes made in TikTok Ads Manager flow into the Decision log. First run looks back 30 days.
-    const imported = await importChangelog(conn, ws, tz, today, first ? 30 : 7);
+    // Changes made in TikTok Ads Manager flow into the Decision log. First run looks back 29 days (TikTok's limit is 30).
+    const imported = await importChangelog(conn, ws, tz, today, first ? 29 : 7);
     await sbAnon().rpc('hub_server_sync_put', { p_secret: SERVER_SECRET, ws, rk: 'changelog', p_payload: encode({ imported, at: new Date().toISOString() }), p_start: null, p_end: null, p_error: null });
     return null;
   }
