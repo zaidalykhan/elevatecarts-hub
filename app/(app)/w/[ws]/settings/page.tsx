@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { UserPlus, Trash2, Target, Users, Link2, Store, AtSign } from 'lucide-react';
+import { UserPlus, Trash2, Target, Users, Link2, Store, AtSign, ShoppingBag, Copy } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -24,6 +24,24 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
   const [people, setPeople] = useState<{ members: any[]; invites: any[] }>({ members: [], invites: [] });
   const [invite, setInvite] = useState(false);
   const [brand, setBrand] = useState<any | null | undefined>(undefined);
+  const [tshop, setTshop] = useState<any | null | undefined>(undefined);
+  const loadTshop = () => sb().from('hub_tts_shops_public').select('*').eq('workspace_id', ws).maybeSingle().then(({ data }) => setTshop(data || null));
+  useEffect(() => { loadTshop(); }, [ws]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('tts_error')) { toast(q.get('tts_error') as string, true); window.history.replaceState(null, '', window.location.pathname + '#tiktok-shop'); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  async function copyShopLink() {
+    const r = await fetch(`/api/tts/connect?ws=${ws}&format=json`).then((x) => x.json()).catch(() => ({ error: 'Could not make the link' }));
+    if (r.error) return toast(r.error, true);
+    try { await navigator.clipboard.writeText(r.url); toast('Link copied. Send it to the brand owner; it works for 14 days.'); }
+    catch { window.prompt('Copy this link for the brand owner:', r.url); }
+  }
+  async function disconnectShop() {
+    if (!window.confirm('Disconnect TikTok Shop for this shop? The P&L stops updating until it is connected again. Synced orders stay.')) return;
+    const { error } = await sb().rpc('hub_tts_disconnect', { ws });
+    if (error) toast(error.message, true); else { toast('Disconnected'); loadTshop(); }
+  }
 
   // The brand's own TikTok account (for Spark Ads recommendations and mentions).
   useEffect(() => { sb().from('hub_tt_accounts_public').select('*').eq('workspace_id', ws).maybeSingle().then(({ data }) => setBrand(data || null)); }, [ws]);
@@ -107,6 +125,33 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
                 </div>
               ))}
             </>
+          )}
+        </Card>
+
+        <div id="tiktok-shop" />
+        <Card icon={ShoppingBag} title="TikTok Shop (orders & settlements)" sub="Powers the P&L: real orders, TikTok fees, creator commissions and payouts. Needs the shop's main Seller Center login to authorize once." pad>
+          {tshop === undefined ? null : tshop ? (
+            <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="cell-main">{tshop.shop_name || 'Connected shop'}{tshop.region ? <span className="muted"> · {tshop.region}</span> : null}</div>
+                <div className="cell-sub">
+                  Connected {fmtDate(String(tshop.connected_at).slice(0, 10))}
+                  {tshop.sync_mode === 'live' ? ` · orders up to date${tshop.orders_synced_at ? ' ' + new Date(tshop.orders_synced_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}` : ' · loading order history (runs in the background)'}
+                  {tshop.fin_synced_at ? ' · settlements synced' : ''}
+                </div>
+                {tshop.last_error && <div className="small down mt8">{tshop.last_error}</div>}
+              </div>
+              <button className="btn btn-sm" onClick={copyShopLink}><Copy className="icon" />Link for owner</button>
+              {isAdmin && <button className="btn btn-ghost btn-sm" onClick={disconnectShop}>Disconnect</button>}
+            </div>
+          ) : (
+            <div>
+              <p className="muted" style={{ margin: '0 0 12px' }}>Not connected. If you&apos;re logged in to this shop&apos;s <b>main</b> Seller Center account in this browser, click Connect. Otherwise copy the link and send it to the brand owner; it brings them to TikTok and back.</p>
+              <div className="row" style={{ gap: 8 }}>
+                <a className="btn btn-primary btn-sm" href={`/api/tts/connect?ws=${ws}`}>Connect TikTok Shop</a>
+                <button className="btn btn-sm" onClick={copyShopLink}><Copy className="icon" />Copy link for brand owner</button>
+              </div>
+            </div>
           )}
         </Card>
 

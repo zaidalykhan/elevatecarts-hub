@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutGrid, Map as MapIcon, Gauge, Award, Trophy, Zap, History, Users, Handshake, Package, CheckSquare, ShieldCheck, FileText,
-  Settings, Building2, ListTodo, Crown, ChevronsUpDown, LogOut, Menu, Check, KeyRound, Coins } from 'lucide-react';
+  Settings, Building2, ListTodo, Crown, ChevronsUpDown, LogOut, Menu, Check, KeyRound, Coins, Landmark } from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { sb } from '@/lib/supabase';
 import { ShopMark } from '@/components/ImageUpload';
@@ -60,7 +60,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: `/w/${wsId}`, label: 'Overview', icon: LayoutGrid, exact: true, section: 'Performance' },
     { href: `/w/${wsId}/playbook`, label: 'Growth playbook', icon: MapIcon, pct: pbPct, section: 'Performance' },
     { href: `/w/${wsId}/gmv`, label: 'GMV Max', icon: Gauge, section: 'Performance' },
-    ...(isStaff ? [{ href: `/w/${wsId}/profit`, label: 'Products & profit', icon: Coins, section: 'Performance' }] : []),
+    ...(isStaff ? [{ href: `/w/${wsId}/pl`, label: 'P&L', icon: Landmark, section: 'Performance' }, { href: `/w/${wsId}/profit`, label: 'Products & profit', icon: Coins, section: 'Performance' }] : []),
     { href: `/w/${wsId}/decisions`, label: 'Decision log', icon: History, section: 'Performance' },
     { href: `/w/${wsId}/report`, label: 'Weekly report', icon: FileText, section: 'Performance' },
     { href: `/w/${wsId}/wins`, label: 'Wins', icon: Trophy, section: 'Performance' },
