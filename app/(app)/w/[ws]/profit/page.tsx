@@ -103,7 +103,10 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
     return rows
       .filter((r) => (stockOnly ? !!stockMap[r.gid] : !onlySelling || r.spend > 0 || r.revenue > 0))
       .filter((r) => !ql || r.title.toLowerCase().includes(ql))
-      .sort((a, b) => b.spend - a.spend || b.revenue - a.revenue);
+      .sort((a, b) => {
+        if (stockOnly) { const rank = { out: 0, critical: 1, low: 2 } as const; const d = rank[stockMap[a.gid].level] - rank[stockMap[b.gid].level]; if (d) return d; }
+        return b.spend - a.spend || b.revenue - a.revenue || (stockOnly ? (a.stock ?? 0) - (b.stock ?? 0) : 0);
+      });
   }, [rows, q, onlySelling, stockOnly, stockMap]);
 
   const totals = useMemo(() => {
