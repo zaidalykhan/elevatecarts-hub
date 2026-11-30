@@ -35,6 +35,9 @@ function toDecision(e: any, camp: { id: string; name: string }, tz: string) {
   else if (/(enable|resume|turn on)/i.test(text)) action = 'enable_campaign';
   else if (/(exclude|remove)/i.test(text)) action = 'remove_creative';
   else if (/(add back|restore)/i.test(text)) action = 'add_creative';
+  // Product lists are long ID dumps: summarise them.
+  const prod = (values[0] || '').match(/^Change products:\s*(added|removed)\s*([\d,\s]+)/i);
+  if (prod) values[0] = `${prod[1][0].toUpperCase() + prod[1].slice(1)} ${prod[2].split(',').filter((x) => x.trim()).length} products`;
   const creative = e.object_type === 'CREATIVE' && action !== 'creative_boost';
   return {
     action, campaign_id: camp.id, entity_type: creative ? 'creative' : 'campaign', entity_id: creative ? String(e.object_id) : camp.id,
