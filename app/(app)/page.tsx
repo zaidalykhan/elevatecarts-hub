@@ -179,7 +179,7 @@ export default function Home() {
 
       <div className="row between" style={{ margin: '30px 0 14px' }}>
         <h2 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.03em' }}>Your shops</h2>
-        <span className="small dim">Pacing marker shows where each shop should be today</span>
+        <span className="small dim hide-sm">Pacing marker shows where each shop should be today</span>
       </div>
       {workspaces.length === 0 ? (
         <Card><Empty icon={Store} title="No shops yet" action={isAdmin ? <Link href="/admin" className="btn btn-primary">Add your first shop<ArrowRight className="icon" /></Link> : null}>Shops you are assigned to will show up here.</Empty></Card>
