@@ -26,7 +26,11 @@ export async function GET(req: Request) {
       return { ...t, over: age - (REFRESH_MIN[t.range_key] ?? 60) };
     })
     .filter((t: any) => t.over >= 0 && !(t.claimed_at && now - new Date(t.claimed_at).getTime() < 3 * 60000))
-    .sort((a: any, b: any) => b.over - a.over || (a.range_key === 'today' ? -1 : 1));
+    .sort((a: any, b: any) => {
+      // Never-fetched first, then most overdue; "today" breaks ties.
+      const x = isFinite(a.over) ? a.over : 1e9, y = isFinite(b.over) ? b.over : 1e9;
+      return y - x || (a.range_key === 'today' ? -1 : b.range_key === 'today' ? 1 : 0);
+    });
 
   const conns: Record<string, Conn | null> = {};
   const done: string[] = [], failed: string[] = [];
@@ -49,5 +53,5 @@ export async function GET(req: Request) {
       await saveCached(t.workspace_id, t.range_key, null, e.message || 'failed');
     }
   }
-  return NextResponse.json({ dbg: due.slice(0, 6).map((t: any) => `${t.workspace_id.slice(0, 8)}:${t.range_key}:${t.fetched_at}:${Math.round(t.over)}`), done, failed, waiting: Math.max(0, due.length - done.length - failed.length), ms: Date.now() - t0 });
+  return NextResponse.json({ done, failed, waiting: Math.max(0, due.length - done.length - failed.length), ms: Date.now() - t0 });
 }

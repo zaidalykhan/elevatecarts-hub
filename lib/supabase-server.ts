@@ -3,10 +3,15 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { SUPABASE_URL, SUPABASE_ANON } from './supabase';
 
+// Next.js caches fetch() responses on the server by default, POSTs included. Database reads
+// must always be live, so every Supabase call opts out.
+const noStore: typeof fetch = (input, init) => fetch(input, { ...init, cache: 'no-store' });
+
 /** Supabase client acting as the signed-in user (RLS applies). */
 export function sbServer(): SupabaseClient {
   const store = cookies();
   return createServerClient(SUPABASE_URL, SUPABASE_ANON, {
+    global: { fetch: noStore },
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list: { name: string; value: string; options?: any }[]) => {
@@ -18,7 +23,7 @@ export function sbServer(): SupabaseClient {
 
 /** Anonymous client for server-secret RPCs (cron + token lookup). Never exposed to the browser. */
 export function sbAnon(): SupabaseClient {
-  return createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: false } });
+  return createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: false }, global: { fetch: noStore } });
 }
 
 export const SERVER_SECRET = process.env.HUB_SERVER_SECRET || '';
