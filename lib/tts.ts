@@ -13,10 +13,11 @@ const AUTH = 'https://auth.tiktok-shops.com';
 
 export function ttsReady() { return !!TTS_APP_SECRET; }
 
-/** The link a shop owner opens to authorize the Hub. `state` brings them back to the right shop. */
+/** The link a shop owner opens to authorize the Hub. US Seller Center directly: the generic
+ *  services.tiktokshop.com link lands US sellers on the Global Selling site because the app also
+ *  targets cross-border sellers. `state` brings them back to the right shop (we also match by shop ID). */
 export function ttsAuthorizeUrl(state: string) {
-  const u = new URL('https://services.us.tiktokshop.com/open/authorize');
-  u.searchParams.set('service_id', TTS_SERVICE_ID);
+  const u = new URL(`https://seller-us.tiktok.com/services/market/custom-authorize/${TTS_SERVICE_ID}`);
   u.searchParams.set('state', state);
   return u.toString();
 }
