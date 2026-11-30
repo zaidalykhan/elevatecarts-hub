@@ -43,7 +43,7 @@ function Chart({ spec }: { spec: TrendSpec }) {
     const ro = new ResizeObserver(([e]) => setW(Math.max(280, e.contentRect.width)));
     ro.observe(el); return () => ro.disconnect();
   }, []);
-  const H = w < 500 ? 240 : 320, padL = 56, padR = 16, padT = 16, padB = 34;
+  const H = w < 500 ? 240 : 320, padL = 56, padR = 24, padT = 16, padB = 34;
   const pts = spec.points;
   const ov = spec.overlay?.points || [];
   const vals = [...pts.map((p) => p.value), ...(spec.overlay ? ov.map((p) => p.value) : []), ...(spec.target ? [spec.target.value] : [])];
@@ -78,7 +78,7 @@ function Chart({ spec }: { spec: TrendSpec }) {
           </g>
         ))}
         {pts.map((p, i) => (i % every === 0 || i === pts.length - 1) && (
-          <text key={p.date} x={x(i)} y={H - 10} textAnchor="middle" className="trend-axis">{fmtDate(p.date)}</text>
+          <text key={p.date} x={x(i)} y={H - 10} textAnchor={i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'} className="trend-axis">{fmtDate(p.date)}</text>
         ))}
         {spec.target && (
           <g>
