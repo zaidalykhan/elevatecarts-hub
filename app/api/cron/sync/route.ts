@@ -46,7 +46,7 @@ export async function GET(req: Request) {
       }
       const conn = conns[t.workspace_id];
       if (!conn) { await saveCached(t.workspace_id, t.range_key, null, 'Not connected'); continue; }
-      await syncOne(conn, t.workspace_id, t.range_key as RangeKey, Math.min(Date.now() + 45000, t0 + 80000));
+      await syncOne(conn, t.workspace_id, t.range_key as RangeKey, Math.min(Date.now() + 45000, t0 + 80000), !t.fetched_at);
       done.push(`${t.workspace_id.slice(0, 8)}:${t.range_key}`);
     } catch (e: any) {
       failed.push(`${t.workspace_id.slice(0, 8)}:${t.range_key}: ${e.message}`);

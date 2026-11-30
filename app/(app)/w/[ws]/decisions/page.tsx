@@ -4,7 +4,7 @@ import { NotebookPen, Eye, EyeOff, History, CheckCircle2, XCircle, Hourglass } f
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
-import { Card, Empty, Stat, Skeleton } from '@/components/ui';
+import { Card, Empty, Stat, Skeleton, Badge } from '@/components/ui';
 import { VerdictBadge, ImpactLine, actionLabel, ActionIcon } from '@/components/Decisions';
 import { ActionModal } from '@/components/ActionModal';
 import { money, roas } from '@/lib/format';
@@ -54,7 +54,7 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
             {([['all', 'All'], ['worked', 'Worked'], ['hurt', 'Hurt'], ['checking', 'Checking'], ['note', 'Notes']] as [F, string][]).map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}
           </div>
         </div>
-        {!rows ? <div className="card-pad stack"><Skeleton h={40} /><Skeleton h={40} /><Skeleton h={40} /></div> : list.length === 0 ? <Empty icon={History} title="Nothing logged yet">Exclude, boost or change a campaign from GMV Max and it shows up here.</Empty> : (
+        {!rows ? <div className="card-pad stack"><Skeleton h={40} /><Skeleton h={40} /><Skeleton h={40} /></div> : list.length === 0 ? <Empty icon={History} title="Nothing logged yet">Exclude, boost or change a campaign from GMV Max and it shows up here. Changes made in TikTok Ads Manager are added automatically.</Empty> : (
           list.map((d) => (
             <div key={d.id} className="list-item">
               <ActionIcon a={d.action} />
@@ -62,10 +62,11 @@ export default function DecisionsPage({ params }: { params: { ws: string } }) {
                 <div className="row wrap" style={{ gap: 8 }}>
                   <span className="brief-title">{actionLabel(d.action)}</span>
                   {d.entity_name && <span className="muted trunc" style={{ maxWidth: 420 }}>{d.entity_name}</span>}
+                  {d.source === 'tiktok' && <Badge tone="info" plain>From TikTok</Badge>}
                 </div>
                 <div className="brief-detail">
                   {new Date(d.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {d.created_by_name || 'Team'}
-                  {d.params?.budget ? ` · ${money(d.params.budget)} budget` : ''}{d.params?.hours ? ` for ${d.params.hours}h` : ''}{d.params?.roas_bid ? ` · target ${d.params.roas_bid}x` : ''}
+                  {d.params?.budget_from ? ` · budget ${money(d.params.budget_from)} → ${money(d.params.budget)}` : d.params?.budget ? ` · ${money(d.params.budget)} budget` : ''}{d.params?.hours ? ` for ${d.params.hours}h` : ''}{d.params?.roas_bid_from ? ` · target ${d.params.roas_bid_from}x → ${d.params.roas_bid}x` : d.params?.roas_bid ? ` · target ${d.params.roas_bid}x` : ''}
                   {d.before ? ` · before: ${roas(d.before.roas)} ROAS on ${money(d.before.spend)} over ${d.before.days}d` : ''}
                 </div>
                 {d.reason && <div className="note-box mt8">{d.reason}</div>}

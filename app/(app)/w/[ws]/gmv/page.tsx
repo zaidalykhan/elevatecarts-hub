@@ -34,6 +34,8 @@ function GmvInner({ ws }: { ws: string }) {
   const [withViews, setWithViews] = useState(false);
   const { data, loading, partial, error, refresh } = useGmv(ws, range, { views: withViews, enabled: !!shop?.advertiser_id });
   const [tab, setTab] = useState<'videos' | 'products' | 'campaigns'>('videos');
+  const [rec, setRec] = useState<{ roas_bid: number | null; budget: number | null } | null>(null);
+  useEffect(() => { if (tab === 'campaigns' && !rec) fetch(`/api/gmv/recommend?ws=${ws}`).then((x) => x.json()).then((j) => { if (!j.error) setRec(j); }).catch(() => {}); }, [tab, ws]); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState<View>((params.get('view') as View) || 'all');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<{ k: SortKey; d: 1 | -1 }>({ k: 'spend', d: -1 });
@@ -204,6 +206,7 @@ function GmvInner({ ws }: { ws: string }) {
 
       {tab === 'campaigns' && (
         <Card>
+          {rec?.roas_bid ? <div className="card-pad small muted" style={{ borderBottom: '1px solid var(--border)' }}>TikTok&apos;s suggestion for this shop: <b>{rec.roas_bid}x</b> ROI target and <b>{money(rec.budget || 0)}/day</b>, based on your product category&apos;s averages. Use it as a floor check, not a target: your margins decide the right ROI.</div> : null}
           {!r ? <div className="card-pad"><Skeleton h={160} /></div> : (
             <div className="table-wrap"><table className="t">
               <thead><tr><th>Campaign</th><th>Bidding</th><th className="num">Spend</th><th className="num">Revenue</th><th className="num">Orders</th><th className="num">ROAS</th><th className="num">CPO</th>{edit && <th />}</tr></thead>
@@ -269,7 +272,7 @@ function GmvInner({ ws }: { ws: string }) {
         </Drawer>
       )}
 
-      {act && <ActionModal ws={ws} kind={act.kind} creative={act.c} campaign={act.camp ? { id: act.camp.id, name: act.camp.name, target_roi: act.camp.target_roi } : null} days={days} onClose={() => setAct(null)} onDone={() => { setOpen(null); refresh(); }} />}
+      {act && <ActionModal ws={ws} kind={act.kind} creative={act.c} campaign={act.camp ? { id: act.camp.id, name: act.camp.name, target_roi: act.camp.target_roi, type: act.camp.type, gids: Array.from(new Set((r?.creatives || []).filter((x) => x.campaign_id === act.camp?.id).map((x) => x.item_group_id))).slice(0, 50) } : null} days={days} onClose={() => setAct(null)} onDone={() => { setOpen(null); refresh(); }} />}
     </div>
   );
 }

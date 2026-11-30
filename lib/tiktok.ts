@@ -26,8 +26,8 @@ async function gate(key: string) {
   if (at > now) await sleep(at - now);
 }
 
-async function ttGet(conn: Conn, path: string, params: Record<string, unknown>) {
-  const url = new URL(TT + path);
+export async function ttGet(conn: Conn, path: string, params: Record<string, unknown>, version = 'v1.3') {
+  const url = new URL(TT.replace('v1.3', version) + path);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
   const key = conn.advertiser_id;
   for (let attempt = 0; ; attempt++) {
@@ -331,7 +331,7 @@ export async function entityWindow(conn: Conn, start: string, end: string, campa
     const spend = f(r?.metrics?.cost), revenue = f(r?.metrics?.gross_revenue), orders = i(r?.metrics?.orders);
     return { spend, revenue, orders, roas: spend ? revenue / spend : 0, cpo: orders ? spend / orders : 0 };
   }
-  const c = (await campaigns(conn, start, end, { gmv_max_promotion_types: ['PRODUCT'], campaign_ids: [campaign_id] }))[0];
+  const c = (await campaigns(conn, start, end, { campaign_ids: [campaign_id] })).find((x) => x.id === String(campaign_id));
   return c ? { spend: c.spend, revenue: c.revenue, orders: c.orders, roas: c.roas, cpo: c.cpo } : { spend: 0, revenue: 0, orders: 0, roas: 0, cpo: 0 };
 }
 

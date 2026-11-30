@@ -5,7 +5,7 @@ import { money, roas } from '@/lib/format';
 
 const LABELS: Record<string, string> = {
   remove_creative: 'Excluded video', add_creative: 'Re-added video', creative_boost: 'Boosted video', max_delivery: 'Max delivery',
-  update_budget: 'Budget change', update_roi: 'ROI target change', pause_campaign: 'Paused campaign', enable_campaign: 'Turned campaign on', note: 'Note',
+  update_budget: 'Budget change', update_roi: 'ROI target change', pause_campaign: 'Paused campaign', enable_campaign: 'Turned campaign on', note: 'Note', tiktok_change: 'Change in TikTok',
 };
 export const actionLabel = (a: string) => LABELS[a] || a;
 
@@ -31,7 +31,7 @@ export function ImpactLine({ c }: { c: any }) {
 
 const ICONS: Record<string, [any, string]> = {
   remove_creative: [EyeOff, ''], add_creative: [Eye, 'info'], creative_boost: [Rocket, 'ok'], max_delivery: [Zap, 'ok'],
-  update_budget: [Wallet, 'warn'], update_roi: [Target, 'warn'], pause_campaign: [PauseCircle, ''], enable_campaign: [PlayCircle, 'ok'], note: [NotebookPen, 'dim'],
+  update_budget: [Wallet, 'warn'], update_roi: [Target, 'warn'], pause_campaign: [PauseCircle, ''], enable_campaign: [PlayCircle, 'ok'], note: [NotebookPen, 'dim'], tiktok_change: [NotebookPen, 'info'],
 };
 export function ActionIcon({ a }: { a: string }) {
   const [I, tone] = ICONS[a] || [NotebookPen, 'dim'];

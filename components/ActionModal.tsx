@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal } from './ui';
 import type { Creative } from '@/lib/tiktok';
 import { money, roas } from '@/lib/format';
@@ -23,7 +23,7 @@ const LABEL: Record<ActionKind, string> = {
 
 export function ActionModal({ ws, kind, creative, campaign, days, onClose, onDone }: {
   ws: string; kind: ActionKind; creative?: Creative | null;
-  campaign?: { id: string; name: string; target_roi?: number } | null; days: number;
+  campaign?: { id: string; name: string; target_roi?: number; type?: string; gids?: string[] } | null; days: number;
   onClose: () => void; onDone?: () => void;
 }) {
   const { toast } = useSession();
@@ -36,6 +36,13 @@ export function ActionModal({ ws, kind, creative, campaign, days, onClose, onDon
   const [err, setErr] = useState<string | null>(null);
 
   const name = creative ? creativeName(creative) : campaign?.name || 'Account';
+
+  // TikTok's own suggestion for this campaign's products, shown next to budget and ROI inputs.
+  const [rec, setRec] = useState<{ roas_bid: number | null; budget: number | null } | null>(null);
+  useEffect(() => {
+    if ((kind !== 'update_roi' && kind !== 'update_budget') || campaign?.type === 'LIVE') return;
+    fetch(`/api/gmv/recommend?ws=${ws}&gids=${(campaign?.gids || []).join(',')}`).then((r) => r.json()).then((j) => { if (!j.error) setRec(j); }).catch(() => {});
+  }, [kind, ws, campaign?.gids, campaign?.type]);
 
   async function go() {
     if (kind === 'note' && !reason.trim()) { setErr('Describe what you changed.'); return; }
@@ -80,8 +87,10 @@ export function ActionModal({ ws, kind, creative, campaign, days, onClose, onDon
           <div className="field"><label>Run for (hours)</label><input className="input" type="number" min="0" value={hours} onChange={(e) => setHours(e.target.value)} /><span className="hint">0 = until budget is spent</span></div>
         </div>
       )}
-      {kind === 'update_budget' && <div className="field"><label>New daily budget ($)</label><input className="input" type="number" min="1" value={budget} onChange={(e) => setBudget(e.target.value)} /></div>}
-      {kind === 'update_roi' && <div className="field"><label>New ROI target</label><input className="input" type="number" step="0.1" min="0.1" value={roasBid} onChange={(e) => setRoasBid(e.target.value)} /></div>}
+      {kind === 'update_budget' && <div className="field"><label>New daily budget ($)</label><input className="input" type="number" min="1" value={budget} onChange={(e) => setBudget(e.target.value)} />
+        {rec?.budget ? <span className="hint">TikTok suggests <button type="button" className="link-btn" onClick={() => setBudget(String(rec.budget))}>{money(rec.budget)}/day</button>, based on recent spend for these products.</span> : null}</div>}
+      {kind === 'update_roi' && <div className="field"><label>New ROI target</label><input className="input" type="number" step="0.1" min="0.1" value={roasBid} onChange={(e) => setRoasBid(e.target.value)} />
+        {rec?.roas_bid ? <span className="hint">TikTok suggests <button type="button" className="link-btn" onClick={() => setRoasBid(String(rec.roas_bid))}>{rec.roas_bid}x</button>, based on the average for these products&apos; category. Your margins may call for higher.</span> : null}</div>}
       <div className="field">
         <label>{kind === 'note' ? 'What did you change?' : 'Why (optional, shows in the decision log)'}</label>
         <textarea className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={kind === 'note' ? 'e.g. Raised budget to $400/day in TikTok Ads Manager for the BFCM push' : 'e.g. $64 spent, no orders in 7 days'} />

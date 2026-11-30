@@ -450,3 +450,5 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
 .win.featured .win-metric { background: var(--grad-cta); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 46px; }
 .suggest { border-style: dashed; background: rgba(255,255,255,.7); }
 .post-preview { white-space: pre-wrap; font-size: 14px; line-height: 1.6; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; max-height: 360px; overflow-y: auto; }
+
+.link-btn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--accent,#e11d74);cursor:pointer;text-decoration:underline;text-underline-offset:2px}

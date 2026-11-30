@@ -3,11 +3,12 @@ import { sbAnon, SERVER_SECRET } from './supabase-server';
 import { accountToday, fullReport, type Conn } from './tiktok';
 import { resolveRange, type RangeKey } from './dates';
 import { packReport } from './reportPack';
+import { importChangelog } from './changelog';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const SYNC_RANGES: RangeKey[] = ['today', 'yesterday', '7d', '14d', '30d', 'mtd'] as RangeKey[];
 /** How often the background sync refreshes each range. */
-export const REFRESH_MIN: Record<string, number> = { today: 5, '7d': 10, '14d': 30, '30d': 30, mtd: 30, yesterday: 180 };
+export const REFRESH_MIN: Record<string, number> = { today: 5, '7d': 10, '14d': 30, '30d': 30, mtd: 30, yesterday: 180, changelog: 30 };
 /** Saved data older than this is not shown; the page loads live instead. */
 export const SERVE_MAX_MIN = 6 * 60;
 
@@ -24,8 +25,14 @@ export async function readCached(s: SupabaseClient, ws: string, range: string) {
 }
 
 /** Pull one shop/range from TikTok and save it. */
-export async function syncOne(conn: Conn, ws: string, range: RangeKey, deadline: number) {
+export async function syncOne(conn: Conn, ws: string, range: RangeKey | 'changelog', deadline: number, first = false) {
   const { tz, today } = await accountToday(conn);
+  if (range === 'changelog') {
+    // Changes made in TikTok Ads Manager flow into the Decision log. First run looks back 30 days.
+    const imported = await importChangelog(conn, ws, tz, today, first ? 30 : 7);
+    await sbAnon().rpc('hub_server_sync_put', { p_secret: SERVER_SECRET, ws, rk: 'changelog', p_payload: encode({ imported, at: new Date().toISOString() }), p_start: null, p_end: null, p_error: null });
+    return null;
+  }
   const { start, end } = resolveRange(range, today);
   const report = await fullReport(conn, start, end, tz, today, { deadline });
   await saveCached(ws, range, report);
