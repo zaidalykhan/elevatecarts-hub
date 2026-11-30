@@ -65,7 +65,8 @@ export default function ProfitPage({ params }: { params: { ws: string } }) {
       return {
         gid, title: c?.title || (p?.name && p.name !== gid ? p.name : 'Product ' + gid), image: c?.image_url || p?.image || null,
         price, minP, maxP, stock: c?.quantity ?? null,
-        inGmv: c ? (c.status !== 'AVAILABLE' ? 'unavailable' : c.gmv_max_status === 'OCCUPIED' ? 'in' : 'out') : 'in',
+        // Spending in GMV Max right now counts as in; otherwise trust TikTok's flags, and only call it a gap when TikTok says it's free to add.
+        inGmv: (p && p.spend > 0) || c?.gmv_max_status === 'OCCUPIED' || !c ? 'in' : c.status === 'AVAILABLE' && c.gmv_max_status === 'UNOCCUPIED' ? 'out' : 'unavailable',
         cost, revenue, spend, orders: p?.orders || 0, roas: spend ? revenue / spend : 0,
         ...calc(price, cost, fee, revenue, spend),
       };
