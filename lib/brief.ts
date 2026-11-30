@@ -104,8 +104,9 @@ export function buildBrief(r: FullReport, t: Targets | null | undefined, mtd?: {
     severity: (a.level === 'out' && a.spend > 0) || a.level === 'critical' ? 'high' : 'medium',
     impact: a.level === 'out' ? a.spend / days * 20 + a.revenue / days : (a.revenue / days) * (a.level === 'critical' ? 5 : 1),
   }));
-  const rest = st.length - shown.length;
-  if (rest > 0) items.push({ kind: 'stock', severity: 'info', title: `${rest} more product${rest > 1 ? 's' : ''} sold out or low in GMV Max`, detail: 'See the stock column on the Profit page.', impact: 0 });
+  // Sold-out products with no recent ad sales are just clutter in the campaign: one summary line, with the count.
+  const idleOut = st.filter((a) => a.level === 'out' && a.inGmv && !shown.includes(a)).length;
+  if (idleOut > 0) items.push({ kind: 'stock', severity: 'info', title: `${idleOut} sold-out product${idleOut > 1 ? 's are' : ' is'} still in GMV Max campaigns`, detail: 'No recent ad sales, so little is at stake. Restock or remove them to keep campaigns tidy.', impact: 0 });
 
   return items.sort((a, b) => (b.impact || 0) - (a.impact || 0));
 }

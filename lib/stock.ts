@@ -39,7 +39,7 @@ export function stockAlerts(catalog: CatalogRow[] | null | undefined, r: FullRep
       level = 'critical';
       title = `${name} runs out in about ${Math.max(1, Math.round(daysLeft))} day${Math.round(daysLeft) === 1 ? '' : 's'}`;
       detail = `${qty} left, selling about ${perDay < 1 ? perDay.toFixed(1) : Math.round(perDay)} a day through ads alone. Reorder now or lower its budget.`;
-    } else if ((daysLeft !== null && daysLeft < DAYS_LOW) || (qty <= 10 && inGmv)) {
+    } else if ((daysLeft !== null && daysLeft < DAYS_LOW) || (daysLeft === null && qty <= 10 && inGmv)) { // a known pace wins over a small count
       level = 'low';
       title = `${name} is running low`;
       detail = daysLeft !== null ? `${qty} left, about ${Math.round(daysLeft)} days at the current ad pace.` : `Only ${qty} left and it's in GMV Max.`;
