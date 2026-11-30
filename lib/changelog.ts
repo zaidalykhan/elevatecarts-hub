@@ -51,8 +51,8 @@ export async function importChangelog(conn: Conn, ws: string, tz: string, today:
   const camps = await campaigns(conn, addDays(today, -30), today);
   const rows: any[] = [];
   for (const c of camps) {
-    for (let page = 1; page <= 5; page++) {
-      const d = await ttGet(conn, '/gmv_max/campaign/changelog/get/', { advertiser_id: conn.advertiser_id, campaign_id: c.id, start_date: start, end_date: today, page, page_size: 100 }, 'v2.0');
+    for (let page = 1; page <= 15; page++) {
+      const d = await ttGet(conn, '/gmv_max/campaign/changelog/get/', { advertiser_id: conn.advertiser_id, campaign_id: c.id, start_date: start, end_date: today, page, page_size: 20 }, 'v2.0');
       (d?.list || []).forEach((e: any) => rows.push(toDecision(e, c, tz)));
       if (page >= (d?.page_info?.total_page || 1)) break;
     }
