@@ -1,4 +1,5 @@
 'use client';
+import { ShopMark } from '@/components/ImageUpload';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -55,7 +56,7 @@ function ShopCard({ w, p, tasks, pb }: { w: Workspace; p?: Pulse; tasks: number;
     <Link href={`/w/${w.id}`} className="card card-link shop-card">
       <div className="row between" style={{ gap: 12 }}>
         <div className="row" style={{ minWidth: 0, gap: 12 }}>
-          <span className="shop-mark">{initials(w.name)}</span>
+          <ShopMark name={w.name} logo={w.logo_url} />
           <div style={{ minWidth: 0 }}>
             <h3 className="trunc" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.02em' }}>{w.name}</h3>
             <div className="small dim trunc">{pb ? <>Phase {pb.n} · {pb.phase} · <b style={{ color: 'var(--text)' }}>{Math.round(pb.pct * 100)}%</b>{pb.overdue ? <span className="down"> · {pb.overdue} overdue</span> : null}</> : 'Playbook not started'}</div>

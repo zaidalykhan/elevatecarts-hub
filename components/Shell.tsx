@@ -7,6 +7,7 @@ import {
   Settings, Building2, ListTodo, Crown, ChevronsUpDown, LogOut, Menu, Check, KeyRound, Coins } from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { sb } from '@/lib/supabase';
+import { ShopMark } from '@/components/ImageUpload';
 import { Avatar } from './ui';
 import { cls, initials } from '@/lib/format';
 
@@ -100,7 +101,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {workspaces.length > 0 && (
           <div className="ws-switch" ref={menuRef}>
             <button className="ws-btn" onClick={() => setWsMenu(!wsMenu)} aria-haspopup="listbox" aria-expanded={wsMenu}>
-              <span className="ws-mark">{ws ? initials(ws.name) : <Building2 className="icon" />}</span>
+              {ws ? <ShopMark name={ws.name} logo={ws.logo_url} className="ws-mark" /> : <span className="ws-mark"><Building2 className="icon" /></span>}
               <span className="grow" style={{ textAlign: 'left', minWidth: 0 }}>
                 <span className="trunc" style={{ display: 'block', fontWeight: 800, fontFamily: 'var(--font-head)', letterSpacing: '-0.01em' }}>{ws?.name || 'Choose a shop'}</span>
                 <small>{ws ? (ws.advertiser_id ? 'TikTok connected' : 'TikTok not linked') : `${workspaces.length} shops`}</small>
@@ -111,7 +112,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="menu" style={{ top: 46, left: 0, right: 0 }} role="listbox">
                 {workspaces.map((w) => (
                   <button key={w.id} onClick={() => router.push(`/w/${w.id}`)} role="option" aria-selected={w.id === wsId}>
-                    <span className={cls('dot', w.advertiser_id ? 'ok' : 'dim')} />
+                    <ShopMark name={w.name} logo={w.logo_url} className="ws-mini" />
                     <span className="grow trunc">{w.name}</span>
                     {w.id === wsId && <Check className="icon" />}
                   </button>
@@ -136,7 +137,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         ))}
 
         <div className="side-foot" style={{ position: 'relative' }}>
-          <Avatar name={profile?.name || profile?.email} ring />
+          <Link href="/account" aria-label="Your account" style={{ lineHeight: 0 }}><Avatar name={profile?.name || profile?.email} src={profile?.avatar_url} ring /></Link>
           <div className="grow" style={{ minWidth: 0 }}>
             <div className="trunc" style={{ fontWeight: 600 }}>{profile?.name || profile?.email}</div>
             <div className="small dim">{roleLabel}</div>

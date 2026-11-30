@@ -2,8 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { sb } from './supabase';
 
-export type Workspace = { id: string; name: string; advertiser_id: string | null; store_id: string | null; status: string; notes: string | null; created_at: string; other_cost_pct?: number | null; shipping_per_order?: number | null };
-export type Profile = { user_id: string; email: string; name: string | null; agency_role: 'admin' | 'team' | 'client' };
+export type Workspace = { id: string; name: string; advertiser_id: string | null; store_id: string | null; status: string; notes: string | null; created_at: string; other_cost_pct?: number | null; shipping_per_order?: number | null; logo_url?: string | null };
+export type Profile = { user_id: string; email: string; name: string | null; agency_role: 'admin' | 'team' | 'client'; avatar_url?: string | null };
 export type Member = { workspace_id: string; role: 'team' | 'client' };
 
 type Ctx = {

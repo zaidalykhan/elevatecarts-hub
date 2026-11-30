@@ -1,7 +1,7 @@
 'use client';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Gauge, History, Users, Mail, Lock, ArrowRight } from 'lucide-react';
+import { Gauge, History, Users, Mail, Lock, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 
 function LoginForm() {
@@ -10,6 +10,7 @@ function LoginForm() {
   const [mode, setMode] = useState<'password' | 'link'>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ t: 'ok' | 'err'; m: string } | null>(params.get('error') ? { t: 'err', m: params.get('error')! } : null);
 
@@ -67,7 +68,8 @@ function LoginForm() {
             {mode === 'password' && (
               <div className="field">
                 <div className="row between"><label htmlFor="pw">Password</label><button type="button" className="link" style={{ fontSize: 12 }} onClick={reset}>Forgot password?</button></div>
-                <div className="input-icon"><Lock className="icon" /><input id="pw" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+                <div className="input-icon pw-wrap"><Lock className="icon" /><input id="pw" className="input" type={showPw ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button type="button" className="pw-eye" onClick={() => setShowPw(!showPw)} aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw}>{showPw ? <EyeOff className="icon" /> : <Eye className="icon" />}</button></div>
               </div>
             )}
             {msg && <div className={`alert ${msg.t}`}>{msg.m}</div>}

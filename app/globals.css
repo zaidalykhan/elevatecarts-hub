@@ -456,3 +456,22 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
 .input.input-sm { height: 32px; padding: 0 9px; font-size: 13px; }
 .input.num { text-align: right; }
 .thumb-ph { width: 36px; height: 36px; border-radius: 8px; background: var(--bg-alt); border: 1px solid var(--border); flex: none; display: inline-block; }
+
+/* Logos and profile photos */
+.shop-mark.has-logo, .ws-mark.has-logo { background: #fff !important; padding: 0; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 6px 14px -8px rgba(17,17,26,.25) !important; }
+.shop-mark.has-logo img, .ws-mark.has-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.img-upload { display: flex; gap: 16px; align-items: center; }
+.img-upload-btn { position: relative; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 16px; line-height: 0; }
+.img-upload-btn.round { border-radius: 999px; }
+.img-upload-btn .shop-mark { width: 72px; height: 72px; border-radius: 18px; font-size: 22px; }
+.img-upload-btn .avatar { width: 72px !important; height: 72px !important; font-size: 24px !important; }
+.img-upload-over { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(17,17,26,.45); opacity: 0; transition: opacity .15s; border-radius: inherit; }
+.img-upload-btn:hover .img-upload-over, .img-upload-btn:focus-visible .img-upload-over, .img-upload-btn:disabled .img-upload-over { opacity: 1; }
+.pw-wrap { position: relative; }
+.pw-wrap .input { padding-right: 44px; }
+.pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; width: 32px; height: 32px; display: grid; place-items: center; color: var(--text-dim); cursor: pointer; border-radius: 8px; }
+.pw-eye:hover { color: var(--text); background: var(--bg-alt); }
+.pw-eye .icon { width: 17px; height: 17px; }
+.ws-mini { width: 22px; height: 22px; border-radius: 7px; background: var(--grad-cta); color: #fff; display: grid; place-items: center; font-size: 9px; font-weight: 800; flex-shrink: 0; }
+.ws-mini.has-logo { background: #fff; border: 1px solid var(--border); overflow: hidden; padding: 0; }
+.ws-mini.has-logo img { width: 100%; height: 100%; object-fit: cover; }

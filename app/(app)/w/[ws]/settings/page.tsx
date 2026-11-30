@@ -6,6 +6,7 @@ import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
 import { Card, Badge, Empty, Avatar } from '@/components/ui';
 import { InviteModal } from '@/components/Invite';
+import { ImageUpload, ShopMark } from '@/components/ImageUpload';
 import { addDays, monthStart, opsToday, fmtDate } from '@/lib/dates';
 import { money } from '@/lib/format';
 
@@ -44,7 +45,7 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
       sb().from('hub_invites').select('*').eq('workspace_id', ws).is('accepted_at', null).order('created_at', { ascending: false }),
     ]);
     const ids = (m.data || []).map((x) => x.user_id);
-    const { data: profs } = ids.length ? await sb().from('hub_profiles').select('user_id, email, name').in('user_id', ids) : { data: [] as any[] };
+    const { data: profs } = ids.length ? await sb().from('hub_profiles').select('user_id, email, name, avatar_url').in('user_id', ids) : { data: [] as any[] };
     setPeople({ members: (m.data || []).map((x) => ({ ...x, ...(profs || []).find((p: any) => p.user_id === x.user_id) })), invites: i.data || [] });
   };
   useEffect(() => { loadPeople(); if (isAdmin) sb().rpc('hub_connected_advertisers').then(({ data }) => setAdvertisers(data || [])); }, [ws, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -93,7 +94,7 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
             <>
               {people.members.map((m) => (
                 <div key={m.user_id} className="list-item center">
-                  <Avatar name={m.name || m.email} /><div className="grow"><div className="brief-title">{m.name || m.email}</div><div className="brief-detail">{m.email}</div></div>
+                  <Avatar name={m.name || m.email} src={m.avatar_url} /><div className="grow"><div className="brief-title">{m.name || m.email}</div><div className="brief-detail">{m.email}</div></div>
                   <Badge tone={m.role === 'team' ? 'accent' : 'info'}>{m.role === 'team' ? 'Team' : 'Client'}</Badge>
                   {isAdmin && <button className="btn btn-ghost btn-icon btn-sm" onClick={() => removeMember(m.user_id)} aria-label="Remove"><Trash2 className="icon" /></button>}
                 </div>
@@ -130,6 +131,15 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
         </Card>
 
         <Card icon={Link2} title="Shop details and TikTok connection" sub={shop.advertiser_id ? 'Linked to a TikTok ad account' : 'Not linked yet'} pad>
+          <div className="field" style={{ marginBottom: 18 }}>
+            <label>Brand logo</label>
+            {edit ? (
+              <ImageUpload folder={`logos/${ws}`} current={shop.logo_url} round={false} onSaved={async (url) => {
+                const { error } = await sb().rpc('hub_set_shop_logo', { ws, p_url: url || '' });
+                if (error) toast(error.message, true); else { toast(url ? 'Logo updated' : 'Logo removed'); reload(); }
+              }}><ShopMark name={shop.name} logo={shop.logo_url} /></ImageUpload>
+            ) : <ShopMark name={shop.name} logo={shop.logo_url} />}
+          </div>
           <div className="grid g2">
             <div className="field"><label>Shop name</label><input className="input" value={details.name} onChange={(e) => setDetails({ ...details, name: e.target.value })} disabled={!isAdmin} /></div>
             <div className="field"><label>TikTok ad account (advertiser ID)</label>
