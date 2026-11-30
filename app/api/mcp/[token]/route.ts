@@ -100,7 +100,7 @@ async function runTool(uid: string, name: string, a: Record<string, any>) {
       campaigns: r.campaigns.map((c) => ({ name: c.name, type: c.type, roi_target: c.target_roi, bid_type: c.bid_type, spend: c.spend, revenue: c.revenue, orders: c.orders, roas: c.roas, cpo: c.cpo })),
       products: [...r.products].sort((x, y) => y.spend - x.spend).slice(0, top).map(({ image, ...p }) => p), // eslint-disable-line @typescript-eslint/no-unused-vars
       top_videos: [...r.creatives].sort((x, y) => y.spend - x.spend).slice(0, top).map((c) => ({
-        video_id: c.item_id, creator: c.creator, title: c.title, product: c.product, campaign: c.campaign, spend: c.spend, revenue: c.revenue, orders: c.orders,
+        video_id: c.item_id, creator: c.creator && c.creator !== 'undefined' ? c.creator : null, title: c.title, product: c.product, campaign: c.campaign, spend: c.spend, revenue: c.revenue, orders: c.orders,
         roas: c.roas, cpo: c.cpo, ctr: c.ctr, cvr: c.cvr, hook_rate: c.hook, hold_rate: c.hold, fatigue: c.fatigue,
         prior_period: c.prior ? { spend: c.prior.spend, roas: c.prior.roas } : null,
       })),
