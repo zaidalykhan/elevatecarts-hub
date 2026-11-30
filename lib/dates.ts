@@ -54,3 +54,6 @@ export function fmtDate(d: string | null | undefined, withYear = false): string 
 /** The team's working day. The Karachi night shift (9 PM–6 AM PKT) falls inside one US Eastern day,
  *  so checklists, due dates and "today" use Eastern time rather than the browser clock. */
 export function opsToday(): string { return todayIn('America/New_York'); }
+
+/** Ranges offered inside a trend chart (single days don't make a trend). */
+export const TREND_RANGES: { key: string; label: string }[] = [{ key: '7d', label: '7D' }, { key: '14d', label: '14D' }, { key: '30d', label: '30D' }, { key: 'mtd', label: 'MTD' }];

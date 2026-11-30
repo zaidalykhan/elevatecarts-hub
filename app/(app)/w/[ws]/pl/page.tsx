@@ -49,6 +49,10 @@ export default function PlPage({ params }: { params: { ws: string } }) {
 
   const rates = useMemo(() => (rateRows ? observed(rateRows) : null), [rateRows]);
   const t = useMemo(() => (rows ? compute(rows, settings, rates, today) : null), [rows, settings, rates, today]);
+  const plTrend = (title: string, pick: (c: ReturnType<typeof compute>) => number, total: number | undefined, goodWhenUp = true) => {
+    const asc = [...(rows || [])].filter((r) => r.day <= today).map((r) => ({ date: r.day, value: pick(compute([r], settings, rates, today)) }));
+    return t ? { title, format: 'money' as const, points: asc, goodWhenUp, total: total !== undefined ? { label: 'Period total', value: total } : undefined, sub: `${fmtDate(start)} to ${fmtDate(end, true)} · each day before fixed costs` } : null;
+  };
   const daily = useMemo(() => (rows || []).filter((r) => r.day <= today).map((r) => ({ ...r, c: compute([r], settings, rates, today) })).reverse(), [rows, settings, rates, today]);
   const months = useMemo(() => {
     const out: string[] = []; let m = monthStart(today);
@@ -140,11 +144,11 @@ export default function PlPage({ params }: { params: { ws: string } }) {
       {tshop.last_error && <Card className="mb16" pad><span className="small down">Last sync problem: {tshop.last_error}</span></Card>}
 
       <div className="grid g4">
-        <Stat night icon={Landmark} label="Net profit" value={loading ? '…' : money(t!.profit)} tone={t && t.profit < 0 ? 'no' : undefined}
+        <Stat night trend={plTrend('Profit after ads', (c) => c.contribution, t?.contribution)} icon={Landmark} label="Net profit" value={loading ? '…' : money(t!.profit)} tone={t && t.profit < 0 ? 'no' : undefined}
           foot={t ? `${pct(t.margin)} margin${t.offsiteProfit || t.fixed ? ' · after fixed costs & off-TikTok' : ''}` : ''} />
-        <Stat icon={Wallet} label="Net sales" value={loading ? '…' : money(t!.net)} foot={t ? `${t.orders.toLocaleString()} orders · ${money(t.orders ? t.net / t.orders : 0, { cents: true })} AOV` : ''} />
-        <Stat icon={TrendingUp} label="Profit before ads" value={loading ? '…' : money(t!.grossProfit)} foot={t ? `break-even ROAS ${t.breakEven ? roas(t.breakEven) : '—'}` : ''} />
-        <Stat icon={Percent} label="Ad spend" value={loading ? '…' : money(t!.ads)} foot={t && t.ads ? `${roas(t.adsRev / t.ads)} ROAS · ${pct(t.ads / (t.net || 1))} of sales` : 'GMV Max'} />
+        <Stat trend={plTrend('Net sales', (c) => c.net, t?.net)} icon={Wallet} label="Net sales" value={loading ? '…' : money(t!.net)} foot={t ? `${t.orders.toLocaleString()} orders · ${money(t.orders ? t.net / t.orders : 0, { cents: true })} AOV` : ''} />
+        <Stat trend={plTrend('Profit before ads', (c) => c.grossProfit, t?.grossProfit)} icon={TrendingUp} label="Profit before ads" value={loading ? '…' : money(t!.grossProfit)} foot={t ? `break-even ROAS ${t.breakEven ? roas(t.breakEven) : '—'}` : ''} />
+        <Stat trend={plTrend('Ad spend', (c) => c.ads, t?.ads, false)} icon={Percent} label="Ad spend" value={loading ? '…' : money(t!.ads)} foot={t && t.ads ? `${roas(t.adsRev / t.ads)} ROAS · ${pct(t.ads / (t.net || 1))} of sales` : 'GMV Max'} />
       </div>
 
       <div className="grid g2 mt16" style={{ alignItems: 'start' }}>

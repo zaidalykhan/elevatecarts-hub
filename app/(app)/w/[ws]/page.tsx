@@ -1,4 +1,6 @@
 'use client';
+import { series as trendSeries } from '@/components/Trend';
+import { TREND_RANGES } from '@/lib/dates';
 import { SetupChecklist } from '@/components/SetupChecklist';
 import { decisionBy, decisionReason } from '@/lib/labels';
 import Link from 'next/link';
@@ -56,6 +58,16 @@ export default function Overview({ params }: { params: { ws: string } }) {
   const roasT = r ? effectiveRoasTarget(t, r) : 0;
   const cpoT = r ? effectiveCpoTarget(t, r) : 0;
   const series = (k: 'revenue' | 'spend' | 'orders') => (r?.daily || []).map((d) => d[k]);
+  // Clicking a stat card opens its daily trend; the range buttons inside switch the whole page's range.
+  const trendBase = { ranges: TREND_RANGES, range, onRange: (k: string) => setRange(k as RangeKey), loading, sub: r ? `${shop?.name} · ${fmtDate(r.start)} to ${fmtDate(r.end, true)} · ad account time zone` : undefined };
+  const daily = r?.daily || [];
+  const trends = r ? {
+    revenue: { ...trendBase, title: 'GMV Max revenue', format: 'money' as const, points: trendSeries(daily, (d) => d.revenue), total: { label: 'Total', value: r.totals.revenue }, overlay: { label: 'Ad spend', points: trendSeries(daily, (d) => d.spend) } },
+    spend: { ...trendBase, title: 'Ad spend', format: 'money' as const, goodWhenUp: false, points: trendSeries(daily, (d) => d.spend), total: { label: 'Total', value: r.totals.spend }, target: t?.ad_budget ? { label: 'Daily budget pace', value: Number(t.ad_budget) / daysInMonth(r.end) } : undefined },
+    roas: { ...trendBase, title: 'ROAS', format: 'roas' as const, points: trendSeries(daily, (d) => (d.spend ? d.revenue / d.spend : null)), total: { label: 'Period ROAS', value: r.totals.roas }, target: { label: t?.roas_target ? 'Target' : 'Campaign target', value: roasT } },
+    orders: { ...trendBase, title: 'Orders', format: 'num' as const, points: trendSeries(daily, (d) => d.orders), total: { label: 'Total', value: r.totals.orders } },
+    cpo: { ...trendBase, title: 'Cost per order', format: 'money2' as const, goodWhenUp: false, points: trendSeries(daily, (d) => (d.orders ? d.spend / d.orders : null)), total: { label: 'Period CPO', value: r.totals.cpo }, target: t?.cpo_target ? { label: 'Target', value: cpoT } : undefined },
+  } : null;
 
   if (!shop) return <div className="page"><Empty title="Shop not found">You may not have access to this shop.</Empty></div>;
 
@@ -87,11 +99,11 @@ export default function Overview({ params }: { params: { ws: string } }) {
           <div className="grid g5 stats-m2">
             {loading && !r ? Array.from({ length: 5 }).map((_, i) => <div key={i} className="card stat"><Skeleton h={12} w="50%" /><div style={{ height: 14 }} /><Skeleton h={30} w="70%" /><div style={{ height: 30 }} /></div>) : r && (
               <>
-                <Stat night label="Revenue" icon={DollarSign} value={money(r.totals.revenue)} delta={change(r.totals.revenue, r.prevTotals.revenue)} foot="vs prior period" spark={series('revenue')} />
-                <Stat label="Ad spend" icon={Wallet} value={money(r.totals.spend)} delta={change(r.totals.spend, r.prevTotals.spend)} deltaGoodWhenUp={false} foot="vs prior" spark={series('spend')} sparkColor="#111114" />
-                <Stat label="ROAS" icon={Gauge} value={roas(r.totals.roas)} tone={r.totals.roas >= roasT ? 'ok' : 'no'} foot={<>{t?.roas_target ? 'Target' : 'Campaign target'} <b style={{ color: 'var(--text)' }}>{roasT.toFixed(2)}x</b></>} spark={(r.daily || []).map((d) => (d.spend ? d.revenue / d.spend : 0))} sparkColor={r.totals.roas >= roasT ? '#16a34a' : '#e11d48'} />
-                <Stat label="Orders" icon={ShoppingBag} value={num(r.totals.orders)} delta={change(r.totals.orders, r.prevTotals.orders)} foot="vs prior" spark={series('orders')} sparkColor="#b43bdd" />
-                <Stat label="Cost per order" icon={Receipt} value={money(r.totals.cpo, { cents: true })} tone={t?.cpo_target ? (r.totals.cpo <= cpoT ? 'ok' : 'no') : undefined} foot={t?.cpo_target ? <>Target <b style={{ color: 'var(--text)' }}>{money(cpoT, { cents: true })}</b></> : 'No target set'} spark={(r.daily || []).map((d) => (d.orders ? d.spend / d.orders : 0))} sparkColor="#00a9e4" />
+                <Stat night label="Revenue" icon={DollarSign} value={money(r.totals.revenue)} delta={change(r.totals.revenue, r.prevTotals.revenue)} foot="vs prior period" spark={series('revenue')} trend={trends?.revenue} />
+                <Stat label="Ad spend" icon={Wallet} value={money(r.totals.spend)} delta={change(r.totals.spend, r.prevTotals.spend)} deltaGoodWhenUp={false} foot="vs prior" spark={series('spend')} sparkColor="#111114" trend={trends?.spend} />
+                <Stat label="ROAS" icon={Gauge} value={roas(r.totals.roas)} tone={r.totals.roas >= roasT ? 'ok' : 'no'} foot={<>{t?.roas_target ? 'Target' : 'Campaign target'} <b style={{ color: 'var(--text)' }}>{roasT.toFixed(2)}x</b></>} spark={(r.daily || []).map((d) => (d.spend ? d.revenue / d.spend : 0))} sparkColor={r.totals.roas >= roasT ? '#16a34a' : '#e11d48'} trend={trends?.roas} />
+                <Stat label="Orders" icon={ShoppingBag} value={num(r.totals.orders)} delta={change(r.totals.orders, r.prevTotals.orders)} foot="vs prior" spark={series('orders')} sparkColor="#b43bdd" trend={trends?.orders} />
+                <Stat label="Cost per order" icon={Receipt} value={money(r.totals.cpo, { cents: true })} tone={t?.cpo_target ? (r.totals.cpo <= cpoT ? 'ok' : 'no') : undefined} foot={t?.cpo_target ? <>Target <b style={{ color: 'var(--text)' }}>{money(cpoT, { cents: true })}</b></> : 'No target set'} spark={(r.daily || []).map((d) => (d.orders ? d.spend / d.orders : 0))} sparkColor="#00a9e4" trend={trends?.cpo} />
               </>
             )}
           </div>

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
-import { X, ArrowUpRight, ArrowDownRight, Inbox } from 'lucide-react';
+import { X, ArrowUpRight, ArrowDownRight, Inbox, Maximize2 } from 'lucide-react';
+import { TrendModal, type TrendSpec } from './Trend';
 import { cls, initials } from '@/lib/format';
 
 type IconT = React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
@@ -31,17 +32,29 @@ export function Delta({ v, goodWhenUp = true }: { v: number | null | undefined; 
   return <span className={cls('delta', good ? 'up' : 'down')}>{v >= 0 ? <ArrowUpRight className="icon" /> : <ArrowDownRight className="icon" />}{Math.abs(v).toFixed(0)}%</span>;
 }
 
-export function Stat({ label, value, delta, deltaGoodWhenUp = true, foot, icon: I, tone, night, spark, sparkColor }: {
+export function Stat({ label, value, delta, deltaGoodWhenUp = true, foot, icon: I, tone, night, spark, sparkColor, trend }: {
   label: React.ReactNode; value: React.ReactNode; delta?: number | null; deltaGoodWhenUp?: boolean; foot?: React.ReactNode;
   icon?: IconT; tone?: 'ok' | 'no'; night?: boolean; spark?: number[]; sparkColor?: string;
+  /** Daily series: makes the card clickable and opens a full trend chart over a blurred page. */
+  trend?: TrendSpec | null;
 }) {
-  return (
-    <div className={cls('card stat', night && 'night-card')}>
+  const [open, setOpen] = useState(false);
+  const clickable = !!trend;
+  const inner = (
+    <>
       <div className="stat-label"><span>{label}</span>{I && <span className="chip-icon sm"><I className="icon" /></span>}</div>
       <div className={cls('stat-value', tone === 'ok' && 'up', tone === 'no' && 'down')}>{value}</div>
       <div className="stat-foot"><Delta v={delta} goodWhenUp={deltaGoodWhenUp} />{foot}</div>
       {spark && spark.length > 1 && <Area values={spark} className="stat-spark" color={sparkColor || (night ? '#ff4f9a' : '#ff0a7f')} />}
-    </div>
+      {clickable && <span className="stat-open"><Maximize2 className="icon" />Trend</span>}
+    </>
+  );
+  if (!clickable) return <div className={cls('card stat', night && 'night-card')}>{inner}</div>;
+  return (
+    <>
+      <button type="button" className={cls('card stat stat-click', night && 'night-card')} onClick={() => setOpen(true)} aria-label={`Open the ${trend!.title} trend`}>{inner}</button>
+      {open && <TrendModal spec={trend!} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 

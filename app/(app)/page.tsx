@@ -8,7 +8,7 @@ import { useSession, type Workspace } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
 import { Card, Empty, Skeleton, Stat, Delta, Area } from '@/components/ui';
 import { money, roas, change, cls, initials } from '@/lib/format';
-import { daysInMonth, opsToday } from '@/lib/dates';
+import { addDays, daysInMonth, opsToday } from '@/lib/dates';
 import { summarize } from '@/lib/playbook';
 import { sb } from '@/lib/supabase';
 
@@ -147,6 +147,13 @@ export default function Home() {
   const hello = hr < 5 ? 'Hello' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
 
     const sumSeries = (key: 'spark' | 'sparkSpend') => { const arr = vals.filter((p) => p[key]?.length); if (!arr.length) return []; const n = Math.max(...arr.map((p) => p[key]!.length)); return Array.from({ length: n }, (_, i) => arr.reduce((a, p) => a + (p[key]![i] || 0), 0)); };
+  // Trend views for the agency cards: last 14 days, all shops added together.
+  const today0 = vals.find((p) => p.today)?.today;
+  const pts = (arr: number[]) => (today0 ? arr.map((v, i) => ({ date: addDays(today0, -(arr.length - 1 - i)), value: v })) : []);
+  const revPts = pts(sumSeries('spark')), spendPts = pts(sumSeries('sparkSpend'));
+  const homeSub = `All ${vals.length} shops added together · last 14 days`;
+  const revTrend = revPts.length > 1 ? { title: 'GMV Max revenue, all shops', format: 'money' as const, points: revPts, total: { label: '14-day total', value: revPts.reduce((a, p) => a + p.value, 0) }, overlay: { label: 'Ad spend', points: spendPts }, sub: homeSub } : null;
+  const spendTrend = spendPts.length > 1 ? { title: 'Ad spend, all shops', format: 'money' as const, goodWhenUp: false, points: spendPts, total: { label: '14-day total', value: spendPts.reduce((a, p) => a + p.value, 0) }, sub: homeSub } : null;
   const goalSum = vals.reduce((a, p) => a + Number(p.targets?.gmv_goal || 0), 0);
   const goalMtd = vals.filter((p) => p.targets?.gmv_goal).reduce((a, p) => a + p.mtd.revenue, 0);
   const attention = workspaces.filter((w) => health(pulse[w.id]).tone === 'no').length;
@@ -160,8 +167,8 @@ export default function Home() {
       </PageHead>
 
       <div className="grid g4 stats-m2">
-        <Stat night label={<>GMV Max revenue<span className="hide-sm"> · 7 days</span></>} icon={TrendingUp} value={money(total7)} delta={change(total7, totalPrev7)} foot={`across ${vals.length} shops`} spark={sumSeries('spark')} />
-        <Stat label="Ad spend · 7 days" icon={Wallet} value={money(spend7)} foot={<>Blended <b style={{ color: 'var(--text)' }}>{roas(spend7 ? total7 / spend7 : 0)}</b> ROAS</>} spark={sumSeries('sparkSpend')} sparkColor="#111114" />
+        <Stat night label={<>GMV Max revenue<span className="hide-sm"> · 7 days</span></>} icon={TrendingUp} value={money(total7)} delta={change(total7, totalPrev7)} foot={`across ${vals.length} shops`} spark={sumSeries('spark')} trend={revTrend} />
+        <Stat label="Ad spend · 7 days" icon={Wallet} value={money(spend7)} foot={<>Blended <b style={{ color: 'var(--text)' }}>{roas(spend7 ? total7 / spend7 : 0)}</b> ROAS</>} spark={sumSeries('sparkSpend')} sparkColor="#111114" trend={spendTrend} />
         <div className="card stat">
           <div className="stat-label"><span>Month to date</span><span className="chip-icon sm"><CalendarRange className="icon" /></span></div>
           <div className="stat-value">{money(mtd)}</div>
