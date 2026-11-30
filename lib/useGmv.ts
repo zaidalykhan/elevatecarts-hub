@@ -50,7 +50,15 @@ export function useGmv(ws: string, range: RangeKey, opts: { views?: boolean; ena
     }
   }, [key, ws, range, opts.views, opts.enabled]);
 
-  useEffect(() => { setData(memo.get(key)?.data || null); load(); }, [key, load]);
+  // Switching range keeps the current numbers on screen (dimmed by the loading state) until the new range arrives,
+  // so anything open on top of them, like a trend chart, stays open. A different shop starts clean.
+  const lastWs = useRef(ws);
+  useEffect(() => {
+    const cached = memo.get(key)?.data;
+    setData((d) => cached || (lastWs.current === ws ? d : null));
+    lastWs.current = ws;
+    load();
+  }, [key, load]); // eslint-disable-line react-hooks/exhaustive-deps
   return { data, loading: loading || !!data?.partial, partial: !!data?.partial, error, refresh: () => load(true) };
 }
 
