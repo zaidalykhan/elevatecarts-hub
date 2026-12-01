@@ -11,7 +11,7 @@ export async function GET() {
   if (!kalodataReady()) return NextResponse.json({ connected: false });
   try {
     const d: any = await creditBalance();
-    const bal = typeof d === 'number' ? d : Number(d?.balance ?? d?.credit ?? d?.credits ?? d?.remaining ?? d?.available ?? NaN);
+    const bal = typeof d === 'number' ? d : Number(d?.totalRemain ?? d?.mainRemain ?? d?.balance ?? d?.credit ?? d?.credits ?? d?.remaining ?? d?.available ?? NaN);
     return NextResponse.json({ connected: true, balance: isFinite(bal) ? bal : null, raw: isFinite(bal) ? undefined : d });
   } catch (e: any) { return NextResponse.json({ connected: true, error: e.message }); }
 }

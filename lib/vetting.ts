@@ -10,7 +10,7 @@ export type Intel = {
   found: boolean; handle: string; nickname?: string; creator_id?: string; status?: string; followers?: number;
   revenue?: number; video_revenue?: number; live_revenue?: number; video_views?: number; live_views?: number;
   videos?: number; lives?: number; shops?: number; products?: number; video_gpm?: number; new_followers?: number;
-  email?: string; bio?: string; trend?: number[];
+  email?: string; bio?: string; trend?: number[]; _keys?: string[];
 };
 
 const num = (v: unknown) => { const n = Number(v); return isFinite(n) ? n : 0; };
@@ -18,7 +18,7 @@ export const cleanHandle = (h: string) => h.trim().replace(/^https?:\/\/(www\.)?
 
 function toIntel(handle: string, d: any): Intel {
   return {
-    found: true, handle: d?.creator_handle || handle, nickname: d?.creator_nickname, creator_id: d?.creator_id ? String(d.creator_id) : undefined,
+    found: true, handle: String(d?.creator_handle || handle).replace(/^@/, ''), _keys: d && typeof d === 'object' ? Object.keys(d).slice(0, 60) : undefined, nickname: d?.creator_nickname, creator_id: d?.creator_id ? String(d.creator_id) : undefined,
     status: d?.creator_status, followers: num(d?.creator_followers), revenue: num(d?.revenue), video_revenue: num(d?.video_revenue),
     live_revenue: num(d?.live_revenue), video_views: num(d?.video_views), live_views: num(d?.live_views), videos: num(d?.video_number),
     lives: num(d?.live_number), shops: num(d?.shop_number), products: num(d?.product_number), video_gpm: num(d?.video_gpm),
