@@ -143,7 +143,7 @@ export default function VetPage({ params }: { params: { ws: string } }) {
                   <td className="num">{i.found ? usd(i.revenue) : <span className="dim">—</span>}{i.found && (i.live_revenue || 0) > (i.video_revenue || 0) ? <div className="dim" style={{ fontSize: 11 }}>mostly Live</div> : null}</td>
                   <td className="num hide-md">{i.found ? i.videos : '—'}</td>
                   <td className="num hide-md">{i.found ? k(i.video_views) : '—'}</td>
-                  <td className="num hide-lg">{i.found ? k(i.followers) : '—'}</td>
+                  <td className="num hide-lg">{i.found && i.followers ? k(i.followers) : '—'}</td>
                   <td className="hide-lg"><div style={{ maxWidth: 300, fontSize: 13 }}>{(r.reasons || []).join('. ')}</div></td>
                   <td className="num" style={{ whiteSpace: 'nowrap' }}>{edit && (r.decision
                     ? <button className="btn btn-sm btn-ghost" title="Undo" onClick={() => decide([r.id], null)}><RotateCcw className="icon" /></button>
