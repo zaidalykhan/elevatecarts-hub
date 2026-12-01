@@ -199,6 +199,13 @@ export function CreatorTabs({ ws }: { ws: string }) {
   if (!isStaff) return null;
   return <SubTabs tabs={[{ href: `/w/${ws}/creators`, label: 'Pipeline' }, { href: `/w/${ws}/scorecards`, label: 'Scorecards' }]} />;
 }
+export function SampleTabs({ ws }: { ws: string }) {
+  const { isStaff } = useSession();
+  const [n, setN] = useState(0);
+  useEffect(() => { if (isStaff) sb().from('hub_sample_vetting').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).is('decision', null).then(({ count }) => setN(count || 0)); }, [ws, isStaff]);
+  if (!isStaff) return null;
+  return <SubTabs tabs={[{ href: `/w/${ws}/samples`, label: 'Tracker' }, { href: `/w/${ws}/samples/vet`, label: 'Vet requests', count: n }]} />;
+}
 export function WorkTabs({ ws }: { ws: string }) {
   const { isStaff } = useSession();
   const [pending, setPending] = useState(0);

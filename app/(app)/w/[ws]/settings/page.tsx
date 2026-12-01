@@ -5,6 +5,7 @@ import { UserPlus, Trash2, Target, Users, Link2, Store, AtSign, ShoppingBag, Cop
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
+import { EukaCard } from '@/components/EukaCard';
 import { Card, Badge, Empty, Avatar } from '@/components/ui';
 import { InviteModal, sendInviteEmail } from '@/components/Invite';
 import { ImageUpload, ShopMark } from '@/components/ImageUpload';
@@ -158,6 +159,8 @@ export default function SettingsPage({ params }: { params: { ws: string } }) {
             </div>
           )}
         </Card>
+
+        <EukaCard ws={ws} />
 
         <div id="brand-account" />
         <Card icon={AtSign} title="Brand TikTok account" sub="The shop's own TikTok account. Lets the Hub suggest videos worth boosting as Spark Ads and track brand mentions." pad>

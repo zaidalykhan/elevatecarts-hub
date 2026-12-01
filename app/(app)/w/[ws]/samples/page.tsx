@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Upload, PackageOpen, Percent, AlertTriangle, TrendingUp, Package } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
-import { PageHead } from '@/components/Shell';
+import { PageHead, SampleTabs } from '@/components/Shell';
 import { Card, Empty, Stat, Avatar, Badge, Skeleton, Modal } from '@/components/ui';
 import { FormModal, parseTable, type FieldDef } from '@/components/Form';
 import { SAMPLE_STATUS, label } from '@/lib/constants';
@@ -86,6 +86,7 @@ export default function SamplesPage({ params }: { params: { ws: string } }) {
 
   return (
     <div className="page">
+      <SampleTabs ws={ws} />
       <PageHead title="Sample tracker" sub="Who got product, whether they posted, and what it sold.">
         {edit && <button className="btn" onClick={() => setImp(true)}><Upload className="icon" />Import</button>}
         {edit && <button className="btn btn-primary" onClick={() => setForm({ status: 'requested', qty: 1, requested_at: t })}><Plus className="icon" />Add sample</button>}
