@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, UserPlus, Store, ShieldCheck, Users, Mail, Map as MapIcon, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { sb } from '@/lib/supabase';
-import { useSession } from '@/lib/session';
+import { useSession, wsPath } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
 import { Card, Empty, Badge, Avatar } from '@/components/ui';
 import { FormModal } from '@/components/Form';
@@ -88,7 +88,7 @@ export default function AdminPage() {
                   <td>{w.store_id ? <span className="mono">{w.store_id}</span> : <span className="dim">—</span>}</td>
                   <td>{ms.filter((m) => m.role === 'team').length}</td>
                   <td>{ms.filter((m) => m.role === 'client').length}</td>
-                  <td className="num"><Link className="btn btn-sm" href={`/w/${w.id}/settings`}>Settings</Link></td>
+                  <td className="num"><Link className="btn btn-sm" href={wsPath(w, '/settings')}>Settings</Link></td>
                 </tr>
               );
             })}</tbody>

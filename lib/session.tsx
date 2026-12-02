@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { sb } from './supabase';
 
-export type Workspace = { id: string; name: string; advertiser_id: string | null; store_id: string | null; status: string; notes: string | null; created_at: string; other_cost_pct?: number | null; commission_pct?: number | null; shipping_per_order?: number | null; logo_url?: string | null };
+export type Workspace = { id: string; slug?: string | null; name: string; advertiser_id: string | null; store_id: string | null; status: string; notes: string | null; created_at: string; other_cost_pct?: number | null; commission_pct?: number | null; shipping_per_order?: number | null; logo_url?: string | null };
 export type Profile = { user_id: string; email: string; name: string | null; agency_role: 'admin' | 'team' | 'client'; avatar_url?: string | null };
 export type Member = { workspace_id: string; role: 'team' | 'client' };
 
@@ -67,3 +67,6 @@ export function useSession(): Ctx {
   if (!c) throw new Error('useSession outside provider');
   return c;
 }
+
+/** Readable link for a shop page: wsPath(w, '/gmv') -> /w/glo-melanin/gmv */
+export const wsPath = (w: { id: string; slug?: string | null }, rest = '') => `/w/${w.slug || w.id}${rest}`;

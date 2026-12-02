@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutGrid, Map as MapIcon, Gauge, Award, Trophy, Zap, History, Users, Handshake, Package, CheckSquare, ShieldCheck, FileText,
   Settings, Building2, ListTodo, Crown, ChevronsUpDown, LogOut, Menu, Check, KeyRound, Coins, Landmark } from 'lucide-react';
-import { useSession } from '@/lib/session';
+import { useSession, wsPath } from '@/lib/session';
 import { sb } from '@/lib/supabase';
 import { ShopMark } from '@/components/ImageUpload';
 import { Avatar } from './ui';
@@ -23,8 +23,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [navigating, setNavigating] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const wsId = path.startsWith('/w/') ? path.split('/')[2] : null;
-  const ws = useMemo(() => workspaces.find((w) => w.id === wsId) || null, [workspaces, wsId]);
+  // The URL holds the shop's readable name (/w/glo-melanin); old links may still hold its id.
+  const seg = path.startsWith('/w/') ? decodeURIComponent(path.split('/')[2] || '') : null;
+  const ws = useMemo(() => (seg ? workspaces.find((w) => w.id === seg || w.slug === seg) || null : null), [workspaces, seg]);
+  const wsId = ws?.id || (seg && /^[0-9a-f]{8}-/i.test(seg) ? seg : null);
+  const wsKey = ws?.slug || seg;
 
   useEffect(() => { setOpen(false); setWsMenu(false); setUserMenu(false); setNavigating(false); }, [path]);
   useEffect(() => {
@@ -58,18 +61,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   // Related pages share one sidebar item and switch with tabs at the top (SubTabs).
   const shopNav: { href: string; label: string; icon: any; exact?: boolean; count?: number; pct?: number | null; section: string; also?: string[] }[] = wsId ? [
-    { href: `/w/${wsId}`, label: 'Overview', icon: LayoutGrid, exact: true, section: 'Performance' },
-    { href: `/w/${wsId}/playbook`, label: 'Growth playbook', icon: MapIcon, pct: pbPct, section: 'Performance' },
-    { href: `/w/${wsId}/gmv`, label: 'GMV Max', icon: Gauge, section: 'Performance' },
-    ...(isStaff ? [{ href: `/w/${wsId}/profit`, label: 'Profit', icon: Coins, section: 'Performance', also: [`/w/${wsId}/pl`] }] : []),
-    { href: `/w/${wsId}/decisions`, label: 'Decision log', icon: History, section: 'Performance' },
-    { href: `/w/${wsId}/report`, label: 'Weekly report', icon: FileText, section: 'Performance' },
-    { href: `/w/${wsId}/wins`, label: 'Wins', icon: Trophy, section: 'Performance' },
-    { href: `/w/${wsId}/creators`, label: 'Creators', icon: Users, section: 'Creators', also: [`/w/${wsId}/scorecards`] },
-    { href: `/w/${wsId}/retainers`, label: 'Retainers', icon: Handshake, section: 'Creators' },
-    { href: `/w/${wsId}/samples`, label: 'Samples', icon: Package, section: 'Creators' },
-    { href: `/w/${wsId}/tasks`, label: isStaff ? 'Tasks & approvals' : 'Updates & approvals', icon: CheckSquare, count: pending, section: 'Work', also: [`/w/${wsId}/approvals`] },
-    ...(isStaff ? [{ href: `/w/${wsId}/settings`, label: 'Shop settings', icon: Settings, section: 'Work' }] : []),
+    { href: `/w/${wsKey}`, label: 'Overview', icon: LayoutGrid, exact: true, section: 'Performance' },
+    { href: `/w/${wsKey}/playbook`, label: 'Growth playbook', icon: MapIcon, pct: pbPct, section: 'Performance' },
+    { href: `/w/${wsKey}/gmv`, label: 'GMV Max', icon: Gauge, section: 'Performance' },
+    ...(isStaff ? [{ href: `/w/${wsKey}/profit`, label: 'Profit', icon: Coins, section: 'Performance', also: [`/w/${wsKey}/pl`] }] : []),
+    { href: `/w/${wsKey}/decisions`, label: 'Decision log', icon: History, section: 'Performance' },
+    { href: `/w/${wsKey}/report`, label: 'Weekly report', icon: FileText, section: 'Performance' },
+    { href: `/w/${wsKey}/wins`, label: 'Wins', icon: Trophy, section: 'Performance' },
+    { href: `/w/${wsKey}/creators`, label: 'Creators', icon: Users, section: 'Creators', also: [`/w/${wsKey}/scorecards`] },
+    { href: `/w/${wsKey}/retainers`, label: 'Retainers', icon: Handshake, section: 'Creators' },
+    { href: `/w/${wsKey}/samples`, label: 'Samples', icon: Package, section: 'Creators' },
+    { href: `/w/${wsKey}/tasks`, label: isStaff ? 'Tasks & approvals' : 'Updates & approvals', icon: CheckSquare, count: pending, section: 'Work', also: [`/w/${wsKey}/approvals`] },
+    ...(isStaff ? [{ href: `/w/${wsKey}/settings`, label: 'Shop settings', icon: Settings, section: 'Work' }] : []),
   ] : [];
 
   const agencyNav = isStaff ? [
@@ -110,7 +113,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {wsMenu && (
               <div className="menu" style={{ top: 46, left: 0, right: 0 }} role="listbox">
                 {workspaces.map((w) => (
-                  <button key={w.id} onClick={() => router.push(`/w/${w.id}`)} role="option" aria-selected={w.id === wsId}>
+                  <button key={w.id} onClick={() => router.push(wsPath(w))} role="option" aria-selected={w.id === wsId}>
                     <ShopMark name={w.name} logo={w.logo_url} className="ws-mini" />
                     <span className="grow trunc">{w.name}</span>
                     {w.id === wsId && <Check className="icon" />}
@@ -180,8 +183,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
 }
 
 /** Tabs between pages that share one sidebar item (e.g. Creators | Scorecards). */
-export function SubTabs({ tabs }: { tabs: { href: string; label: string; count?: number }[] }) {
+export function SubTabs({ tabs: raw }: { tabs: { href: string; label: string; count?: number }[] }) {
   const path = usePathname() || '';
+  const { workspaces } = useSession();
+  const tabs = raw.map((t) => { const m = t.href.match(/^\/w\/([^/]+)(.*)$/); const w = m && workspaces.find((x) => x.id === m[1]); return w ? { ...t, href: wsPath(w, m![2]) } : t; });
   return (
     <div className="seg subtabs">
       {tabs.map((t) => (

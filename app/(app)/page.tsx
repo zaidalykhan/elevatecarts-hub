@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, RefreshCw, ArrowRight, TrendingUp, Wallet, CalendarRange, AlertTriangle, Store } from 'lucide-react';
-import { useSession, type Workspace } from '@/lib/session';
+import { useSession, wsPath, type Workspace } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
 import { Card, Empty, Skeleton, Stat, Delta, Area } from '@/components/ui';
 import { money, roas, change, cls, initials } from '@/lib/format';
@@ -53,7 +53,7 @@ function ShopCard({ w, p, tasks, pb }: { w: Workspace; p?: Pulse; tasks: number;
   const c7 = ok ? change(p!.last7.revenue, p!.prev7.revenue) : null;
   const rt = p?.targets?.roas_target;
   return (
-    <Link href={`/w/${w.id}`} className="card card-link shop-card">
+    <Link href={wsPath(w)} className="card card-link shop-card">
       {/* Name gets the full width; the health badge sits on its own line so nothing gets cut off. */}
       <div className="row" style={{ minWidth: 0, gap: 12 }}>
         <ShopMark name={w.name} logo={w.logo_url} />
@@ -106,7 +106,7 @@ export default function Home() {
     if (!isStaff && workspaces.length) {
       let last: string | null = null;
       try { last = localStorage.getItem('hub:lastWs'); } catch { /* ignore */ }
-      router.replace(`/w/${workspaces.find((w) => w.id === last)?.id || workspaces[0].id}`);
+      router.replace(wsPath(workspaces.find((w) => w.id === last) || workspaces[0]));
     }
   }, [isStaff, workspaces, router]);
 
