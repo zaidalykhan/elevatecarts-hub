@@ -24,9 +24,11 @@ function LoginForm() {
       await s.rpc('hub_claim_invites');
       window.location.href = next;
     } else {
-      const { error } = await s.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` } });
+      // Only people already in the Hub (invited) get a link. Unknown emails never create an account here.
+      const { error } = await s.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` } });
       setBusy(false);
-      setMsg(error ? { t: 'err', m: error.message } : { t: 'ok', m: 'Check your inbox. We sent you a sign-in link.' });
+      const unknown = error && /signups not allowed|not found|user not found/i.test(error.message);
+      setMsg(error ? { t: 'err', m: unknown ? 'No account found for this email. Ask your ElevateCarts manager for an invite.' : error.message } : { t: 'ok', m: 'Check your inbox. We sent you a sign-in link.' });
     }
   }
 
