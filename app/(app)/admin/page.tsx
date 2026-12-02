@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Plus, UserPlus, Store, ShieldCheck, Users, Mail, Map as MapIcon, Link2, RefreshCw } from 'lucide-react';
+import { Plus, UserPlus, Store, ShieldCheck, Users, Mail, Map as MapIcon, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { sb } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { PageHead } from '@/components/Shell';
@@ -142,9 +142,14 @@ export default function AdminPage() {
       </Card>
 
       <div className="grid g2 mt16">
-        <Card icon={Users} tone="info" title="Client logins" sub="Manage per shop from Shop settings">
+        <Card icon={Users} tone="info" title="Client logins" sub="Change shop access in Shop settings, or delete a login here">
           {clients.length === 0 ? <Empty title="No clients have signed in yet" /> : clients.map((p) => (
-            <div key={p.user_id} className="list-item center"><Avatar name={p.email} /><div className="grow"><div className="brief-title">{p.email}</div><div className="brief-detail">{members.filter((m) => m.user_id === p.user_id).map((m) => workspaces.find((w) => w.id === m.workspace_id)?.name).filter(Boolean).join(', ') || 'No shop'}</div></div></div>
+            <div key={p.user_id} className="list-item center"><Avatar name={p.email} /><div className="grow"><div className="brief-title">{p.email}</div><div className="brief-detail">{members.filter((m) => m.user_id === p.user_id).map((m) => workspaces.find((w) => w.id === m.workspace_id)?.name).filter(Boolean).join(', ') || 'No shop'}</div></div>
+              <button className="btn btn-sm btn-ghost" style={{ color: 'var(--accent)' }} onClick={async () => {
+                if (!confirm(`Delete the login for ${p.email}?\n\nThey lose access to every shop straight away and can't sign in again unless you invite them again. This can't be undone.`)) return;
+                const { error } = await sb().rpc('hub_admin_delete_login', { p_uid: p.user_id });
+                toast(error ? error.message : `Deleted the login for ${p.email}`, !!error); if (!error) load();
+              }}><Trash2 className="icon" />Delete login</button></div>
           ))}
         </Card>
         <Card icon={Mail} tone="warn" title="Pending invites">
