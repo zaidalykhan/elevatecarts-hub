@@ -45,6 +45,7 @@ function LoginForm() {
           <img src="/logo.png" alt="" style={{ height: 32 }} />
           <div><b style={{ fontFamily: 'var(--font-head)', fontSize: 18, fontWeight: 800, letterSpacing: '-0.03em' }}>ElevateCarts</b><div style={{ fontSize: 10, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--text-dim)', fontWeight: 700 }}>Hub</div></div>
         </div>
+        <div className="auth-hero">
         <h2>Every shop, creator and dollar of <span className="grad-text">GMV Max</span> in one place.</h2>
         <p>The tool the ElevateCarts team runs your TikTok Shop on. Clients see the same numbers we do.</p>
         <div className="auth-chips">
@@ -52,6 +53,8 @@ function LoginForm() {
           <div><span className="chip-icon"><History className="icon" /></span>Every change logged, and checked for results</div>
           <div><span className="chip-icon"><Users className="icon" /></span>Creators, retainers and samples in one pipeline</div>
         </div>
+        </div>
+        <div className="auth-foot">© {new Date().getFullYear()} ElevateCarts · <a href="https://elevatecarts.com" target="_blank" rel="noreferrer">elevatecarts.com</a></div>
       </aside>
       <main className="auth-form">
         <div className="auth-card">

@@ -364,8 +364,11 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
 .auth-night { position: relative; overflow: hidden; background: #fbf8fc; color: var(--text); padding: 44px 56px 56px; display: flex; flex-direction: column; isolation: isolate; border-right: 1px solid var(--border); }
 .auth-night::before { content: ''; position: absolute; inset: -20% -10% auto; height: 760px; background: radial-gradient(60% 60% at 40% 30%, rgba(255,10,127,.16), rgba(180,59,221,.07) 45%, transparent 75%); z-index: -1; }
 .auth-night::after { content: ''; position: absolute; inset: 0; z-index: -1; background-image: linear-gradient(rgba(16,16,24,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(16,16,24,.05) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(70% 60% at 40% 35%, #000, transparent 75%); }
-.auth-night h2 { font-size: 48px; font-weight: 800; letter-spacing: -0.045em; line-height: 1.04; margin-top: auto; }
-.auth-night p { color: var(--text-muted); font-size: 16px; margin-top: 18px; max-width: 460px; }
+.auth-hero { margin: auto 0; padding: 40px 0; max-width: 600px; }
+.auth-night h2 { font-size: clamp(38px, 3.4vw, 58px); font-weight: 800; letter-spacing: -0.045em; line-height: 1.04; }
+.auth-foot { font-size: 12.5px; color: var(--text-dim); }
+.auth-foot a { color: var(--text-muted); font-weight: 600; }
+.auth-night p { color: var(--text-muted); font-size: clamp(15px, 1.1vw, 18px); margin-top: 18px; max-width: 480px; }
 .auth-chips { margin-top: 36px; border: 1px solid var(--border); border-radius: 18px; background: rgba(255,255,255,.75); backdrop-filter: blur(6px); max-width: 480px; box-shadow: var(--shadow); }
 .auth-chips > div { display: flex; align-items: center; gap: 12px; padding: 14px 18px; font-weight: 600; font-size: 14px; }
 .auth-chips > div + div { border-top: 1px solid var(--border); }
