@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   if (!key) { console.error('[notify-form] RESEND_API_KEY missing, email not sent for', table); return NextResponse.json({ ok: false, error: 'RESEND_API_KEY missing' }, { status: 503 }); }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: process.env.NOTIFY_FROM || 'ElevateCarts Website <onboarding@resend.dev>', to: (process.env.NOTIFY_TO || 'zaid@elevatecarts.com').split(',').map((s) => s.trim()), reply_to: r.email || undefined, subject, html }),
+    body: JSON.stringify({ from: process.env.NOTIFY_FROM || 'ElevateCarts Website <notifications@elevatecarts.com>', to: (process.env.NOTIFY_TO || 'zaid@elevatecarts.com').split(',').map((s) => s.trim()), reply_to: r.email || undefined, subject, html }),
   });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) { console.error('[notify-form] Resend error', res.status, out); return NextResponse.json({ ok: false, error: out }, { status: 502 }); }
