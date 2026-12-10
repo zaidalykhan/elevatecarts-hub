@@ -117,7 +117,7 @@ export function VideoFinder({ ws }: { ws: string }) {
             return (
               <div key={r.item_id + r.campaign_id} className="card" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                 <a href={watch} target="_blank" rel="noreferrer" style={{ position: 'relative', display: 'block', aspectRatio: '16 / 10', background: 'var(--bg-alt)', overflow: 'hidden' }}>
-                  {r.cover_url && <img src={r.cover_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />}
+                  {(r.cover_url || r.product_image) && <img src={(r.cover_url || r.product_image)!} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />}
                   <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}><span style={{ width: 46, height: 46, borderRadius: '50%', background: 'rgba(0,0,0,.55)', display: 'grid', placeItems: 'center' }}><Play className="icon" style={{ color: '#fff', fill: '#fff' }} /></span></span>
                   <span style={{ position: 'absolute', left: 10, top: 10 }}><Badge tone={b.tone}><I className="icon" style={{ width: 12, height: 12 }} />{b.label}</Badge></span>
                   <span style={{ position: 'absolute', right: 10, top: 10, background: 'rgba(0,0,0,.6)', color: '#fff', borderRadius: 999, padding: '3px 9px', fontSize: 12, fontWeight: 700 }}>{r.score}</span>

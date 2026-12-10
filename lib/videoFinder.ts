@@ -61,10 +61,12 @@ export async function syncVideoFinder(conn: Conn, ws: string, deadline = Date.no
 
   // 4. Eligible videos, in TikTok's own order: organic GMV (4 pages), newest (2), most viewed (2)
   const videos = new Map<string, Video>();
+  let eligible = 0;
   const pull = async (sort: string, pages: number, key: 'gmvRank' | 'newRank' | 'viewsRank') => {
     for (let p = 1; p <= pages && Date.now() < deadline; p++) {
       const d = await ttGet(conn, '/gmv_max/video/get/', { advertiser_id: adv, store_id: conn.store_id, store_authorized_bc_id: bc, need_auth_code_video: true, identity_list, sort_field: sort, sort_type: 'DESC', page: p, page_size: 50 }).catch(() => null);
       const list: any[] = d?.item_list || [];
+      if (d?.page_info?.total_number) eligible = Math.max(eligible, Number(d.page_info.total_number));
       list.forEach((x, i) => {
         const id = String(x.item_id);
         const v: Video = videos.get(id) || { item_id: id, spus: (x.spu_id_list || []).map(String), creator: x.identity_info?.display_name || '', avatar: x.identity_info?.profile_image || null, identity_type: x.identity_info?.identity_type || '', caption: String(x.text || '').slice(0, 220), cover: x.video_info?.video_cover_url || null };
@@ -146,7 +148,7 @@ export async function syncVideoFinder(conn: Conn, ws: string, deadline = Date.no
       if (camp.accel === 'OFF') reasons.push('"Accelerate testing for new videos" is off in this campaign');
     } else if (rankOk(40) && spend7 < lowBar) {
       bucket = 'boost';
-      reasons.push(`#${v.gmvRank} of ${videos.size} for organic sales, but only ${money(spend7)} ad spend in 7 days`);
+      reasons.push(`#${v.gmvRank} of ${(eligible || videos.size).toLocaleString('en-US')} eligible videos for organic sales, but only ${money(spend7)} ad spend in 7 days`);
     }
     // Replacement: a strong, recent candidate for a product whose top video is wearing out (top 3 picked below)
     const worn = fatigued.get(spu);
@@ -199,7 +201,7 @@ export async function syncVideoFinder(conn: Conn, ws: string, deadline = Date.no
   }
 
   return {
-    rows: keep, eligible: videos.size,
+    rows: keep, eligible: eligible || videos.size,
     campaigns: campInfo.map((c) => ({ id: c.id, name: c.name, auto: c.auto, accel: c.accel })),
   };
 }
