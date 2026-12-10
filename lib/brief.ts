@@ -10,7 +10,7 @@ import type { StockAlert } from './stock';
 export type Targets = { gmv_goal?: number | null; ad_budget?: number | null; roas_target?: number | null; cpo_target?: number | null };
 
 export type BriefItem = {
-  kind: 'pause' | 'scale' | 'fatigue' | 'account' | 'pacing' | 'product' | 'stock';
+  kind: 'pause' | 'scale' | 'fatigue' | 'account' | 'pacing' | 'product' | 'stock' | 'videos';
   gid?: string;
   severity: 'high' | 'medium' | 'info';
   title: string;

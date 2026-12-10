@@ -1,3 +1,4 @@
+import { syncVideoFinder } from './videoFinder';
 import { gzipSync, gunzipSync } from 'zlib';
 import { sbAnon, SERVER_SECRET } from './supabase-server';
 import { accountToday, fullReport, type Conn } from './tiktok';
@@ -10,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const SYNC_RANGES: RangeKey[] = ['today', 'yesterday', '7d', '14d', '30d', 'mtd'] as RangeKey[];
 /** How often the background sync refreshes each range. */
-export const REFRESH_MIN: Record<string, number> = { today: 5, '7d': 10, '14d': 30, '30d': 30, mtd: 30, yesterday: 180, changelog: 30, catalog: 120 };
+export const REFRESH_MIN: Record<string, number> = { today: 5, '7d': 10, '14d': 30, '30d': 30, mtd: 30, yesterday: 180, changelog: 30, catalog: 120, videos: 360 };
 /** Saved data older than this is not shown; the page loads live instead. */
 export const SERVE_MAX_MIN = 6 * 60;
 
@@ -27,7 +28,13 @@ export async function readCached(s: SupabaseClient, ws: string, range: string) {
 }
 
 /** Pull one shop/range from TikTok and save it. */
-export async function syncOne(conn: Conn, ws: string, range: RangeKey | 'changelog' | 'catalog', deadline: number, first = false) {
+export async function syncOne(conn: Conn, ws: string, range: RangeKey | 'changelog' | 'catalog' | 'videos', deadline: number, first = false) {
+  if (range === 'videos') {
+    // New video finder: eligible videos worth more GMV Max budget (about 6 TikTok calls per shop).
+    const res = await syncVideoFinder(conn, ws, deadline);
+    await sbAnon().rpc('hub_server_sync_put', { p_secret: SERVER_SECRET, ws, rk: 'videos', p_payload: encode({ eligible: (res as any).eligible || 0, found: res.rows.length, campaigns: res.campaigns, note: (res as any).note || null, at: new Date().toISOString() }), p_start: null, p_end: null, p_error: null });
+    return null;
+  }
   if (range === 'catalog') {
     const products = await syncCatalog(conn, ws);
     await sbAnon().rpc('hub_server_sync_put', { p_secret: SERVER_SECRET, ws, rk: 'catalog', p_payload: encode({ products, at: new Date().toISOString() }), p_start: null, p_end: null, p_error: null });

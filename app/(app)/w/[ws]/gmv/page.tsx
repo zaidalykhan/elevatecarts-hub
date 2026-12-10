@@ -12,6 +12,7 @@ import { PageHead } from '@/components/Shell';
 import { Card, Empty, Skeleton, Avatar, Badge, Drawer, DrawerHero, Stat, RoasPill, Meter, useLocal } from '@/components/ui';
 import { creativeName, creativeSub } from '@/lib/creative';
 import { RangePicker } from '@/components/RangePicker';
+import { VideoFinder } from '@/components/VideoFinder';
 import { ActionModal, type ActionKind } from '@/components/ActionModal';
 import { money, roas, num, cls, ago } from '@/lib/format';
 import { fmtDate, RANGE_LABELS, type RangeKey } from '@/lib/dates';
@@ -30,13 +31,13 @@ function csv(rows: Creative[]) {
 
 function GmvInner({ ws }: { ws: string }) {
   const params = useSearchParams();
-  const { canEdit, workspaces } = useSession();
+  const { canEdit, workspaces, isStaff } = useSession();
   const shop = workspaces.find((w) => w.id === ws);
   const edit = canEdit(ws);
   const [range, setRange] = useLocal<RangeKey>('hub:range', '7d');
   const [withViews, setWithViews] = useState(false);
   const { data, loading, partial, error, refresh } = useGmv(ws, range, { views: withViews, enabled: !!shop?.advertiser_id });
-  const [tab, setTab] = useState<'videos' | 'products' | 'campaigns'>('videos');
+  const [tab, setTab] = useState<'videos' | 'products' | 'campaigns' | 'finder'>(params.get('tab') === 'finder' ? 'finder' : 'videos');
   const [rec, setRec] = useState<{ roas_bid: number | null; budget: number | null } | null>(null);
   useEffect(() => { if (tab === 'campaigns' && !rec) fetch(`/api/gmv/recommend?ws=${ws}`).then((x) => x.json()).then((j) => { if (!j.error) setRec(j); }).catch(() => {}); }, [tab, ws]); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState<View>((params.get('view') as View) || 'all');
@@ -107,6 +108,7 @@ function GmvInner({ ws }: { ws: string }) {
           <button className={tab === 'videos' ? 'on' : ''} onClick={() => setTab('videos')}>Videos<span className="n">{r?.creatives.length ?? ''}</span></button>
           <button className={tab === 'products' ? 'on' : ''} onClick={() => setTab('products')}>Products<span className="n">{r?.products.length ?? ''}</span></button>
           <button className={tab === 'campaigns' ? 'on' : ''} onClick={() => setTab('campaigns')}>Campaigns<span className="n">{r?.campaigns.length ?? ''}</span></button>
+          {isStaff && <button className={tab === 'finder' ? 'on' : ''} onClick={() => setTab('finder')}>New videos</button>}
         </div>
         {tab === 'videos' && (
           <div className="row wrap">
@@ -116,6 +118,8 @@ function GmvInner({ ws }: { ws: string }) {
           </div>
         )}
       </div>
+
+      {tab === 'finder' && <VideoFinder ws={ws} />}
 
       {tab === 'videos' && (
         <Card>

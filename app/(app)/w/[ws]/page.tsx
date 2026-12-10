@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, TrendingUp, PauseCircle, Flame, Target, Package, PackageX, RefreshCw, ArrowRight, NotebookPen, DollarSign,
   Wallet, ShoppingBag, Receipt, Gauge, ShieldCheck, History, CalendarClock, Sparkles, Link2,
+  Clapperboard,
 } from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { useGmv } from '@/lib/useGmv';
@@ -23,7 +24,7 @@ import { sb } from '@/lib/supabase';
 import type { Creative } from '@/lib/tiktok';
 import { VerdictBadge, actionLabel } from '@/components/Decisions';
 
-const ICON = { pause: PauseCircle, scale: TrendingUp, fatigue: Flame, account: AlertTriangle, pacing: Target, product: Package, stock: PackageX };
+const ICON = { pause: PauseCircle, scale: TrendingUp, fatigue: Flame, account: AlertTriangle, pacing: Target, product: Package, stock: PackageX, videos: Clapperboard };
 const TONE: Record<string, string> = { high: '', medium: 'warn', info: 'info', scale: 'ok' };
 
 export default function Overview({ params }: { params: { ws: string } }) {
@@ -59,7 +60,18 @@ export default function Overview({ params }: { params: { ws: string } }) {
   const [catalog, setCatalog] = useState<CatalogRow[] | null>(null);
   useEffect(() => { sb().from('hub_products').select('item_group_id, title, quantity, status, gmv_max_status').eq('workspace_id', ws).then(({ data }) => setCatalog((data as CatalogRow[]) || [])); }, [ws]);
   const stock = useMemo(() => stockAlerts(catalog, r), [catalog, r]);
-  const brief: BriefItem[] = useMemo(() => (r ? buildBrief(r, t, pulse ? { revenue: pulse.mtd.revenue, spend: pulse.mtd.spend, today: pulse.today } : null, stock) : []), [r, t, pulse, stock]);
+  // Video finder: eligible videos worth more GMV Max budget (team only).
+  const [finder, setFinder] = useState<{ n: number; best: string | null } | null>(null);
+  useEffect(() => {
+    if (!isStaff) return;
+    sb().from('hub_video_candidates').select('creator, bucket, score').eq('workspace_id', ws).is('action', null).is('dismissed_at', null).order('score', { ascending: false }).limit(50)
+      .then(({ data }) => setFinder(data && data.length ? { n: data.length, best: (data[0] as any).creator || null } : null));
+  }, [ws, isStaff]);
+  const brief: BriefItem[] = useMemo(() => {
+    const items = r ? buildBrief(r, t, pulse ? { revenue: pulse.mtd.revenue, spend: pulse.mtd.spend, today: pulse.today } : null, stock) : [];
+    if (r && finder) items.push({ kind: 'videos', severity: 'info', title: `${finder.n} video${finder.n === 1 ? '' : 's'} worth more GMV Max budget`, detail: `Selling organically but getting little ad spend${finder.best ? `. Top pick: ${finder.best}` : ''}.`, impact: 0 });
+    return items;
+  }, [r, t, pulse, stock, finder]);
   const roasT = r ? effectiveRoasTarget(t, r) : 0;
   const cpoT = r ? effectiveCpoTarget(t, r) : 0;
   const series = (k: 'revenue' | 'spend' | 'orders') => (r?.daily || []).map((d) => d[k]);
@@ -133,6 +145,7 @@ export default function Overview({ params }: { params: { ws: string } }) {
                         {edit && b.creative && b.kind === 'scale' && <button className="btn btn-sm btn-ok" onClick={() => setAct({ kind: 'creative_boost', c: b.creative })}>Boost</button>}
                         {b.kind === 'pause' && !b.creative && <Link className="btn btn-sm" href={`/w/${ws}/gmv?view=pause`}>Review</Link>}
                         {b.kind === 'stock' && isStaff && <Link className="btn btn-sm" href={`/w/${ws}/profit?stock=1`}>Stock</Link>}
+                        {b.kind === 'videos' && <Link className="btn btn-sm" href={`/w/${ws}/gmv?tab=finder`}>See videos</Link>}
                       </div>
                     );
                   })}
