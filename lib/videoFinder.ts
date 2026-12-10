@@ -80,7 +80,9 @@ export async function syncVideoFinder(conn: Conn, ws: string, deadline = Date.no
   await pull('VIDEO_VIEWS', 2, 'viewsRank');
 
   // 5. What the campaigns actually do with these videos (saved reports)
-  const r7raw = await cached(ws, '7d'), r30raw = await cached(ws, '30d'), cat = await cached(ws, 'catalog');
+  const r7raw = await cached(ws, '7d'), r30raw = await cached(ws, '30d');
+  const { data: catRows } = await sbAnon().rpc('hub_server_products_get', { p_secret: SERVER_SECRET, ws });
+  const catalog: (CatalogRow & { image_url?: string | null })[] = Array.isArray(catRows) ? (catRows as any[]) : [];
   const r7: FullReport | null = r7raw ? unpackReport(r7raw) : null;
   const r30: FullReport | null = r30raw ? unpackReport(r30raw) : null;
   const inAds = new Map<string, Creative>(); // campaign:item -> 7d row
@@ -91,12 +93,12 @@ export async function syncVideoFinder(conn: Conn, ws: string, deadline = Date.no
   (r30?.creatives || []).forEach((c) => { if (c.creator) creatorRev.set(c.creator.toLowerCase(), (creatorRev.get(c.creator.toLowerCase()) || 0) + c.revenue); });
   // Products: names, images, stock, and which ones have a wearing-out top video
   const prodName = new Map<string, { name: string; image: string | null }>();
-  ((cat?.products || []) as CatalogRow[]).forEach((p) => { if (p.title) prodName.set(String(p.item_group_id), { name: p.title, image: null }); });
+  catalog.forEach((p) => { if (p.title) prodName.set(String(p.item_group_id), { name: p.title, image: p.image_url || null }); });
   [...(r30?.products || []), ...(r7?.products || [])].forEach((p) => { if (p.name && p.name !== p.item_group_id) prodName.set(String(p.item_group_id), { name: p.name, image: p.image || prodName.get(String(p.item_group_id))?.image || null }); });
   // Typical ad spend per video for each product (7 days), so "barely any spend" is relative to the shop.
   const topSpend = new Map<string, number>();
   (r7?.creatives || []).forEach((c) => { if (c.spend > (topSpend.get(c.item_group_id) || 0)) topSpend.set(c.item_group_id, c.spend); });
-  const stock = stockAlerts((cat?.products || []) as CatalogRow[], r7);
+  const stock = stockAlerts(catalog, r7);
   const stockOut = new Map(stock.map((s) => [String(s.gid), s.level]));
   const fatigued = new Map<string, Creative>(); // spu -> worst wearing-out video
   (r7?.creatives || []).forEach((c) => {
