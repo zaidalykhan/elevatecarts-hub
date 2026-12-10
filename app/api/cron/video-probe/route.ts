@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const stores = await safe('stores', () => ttGet(conn, '/gmv_max/store/list/', { advertiser_id: conn.advertiser_id }));
   const st = (stores?.store_list || []).find((s: any) => String(s.store_id) === String(conn.store_id)) || stores?.store_list?.[0];
   out.store = st ? { id: st.store_id, bc: st.store_authorized_bc_id, keys: Object.keys(st), available: st.is_gmv_max_available } : stores;
-  const camps = await safe('campaigns', () => ttGet(conn, '/gmv_max/campaign/get/', { advertiser_id: conn.advertiser_id, filtering: { gmv_max_promotion_types: ['PRODUCT'] }, page_size: 50 }));
+  const camps = await safe('campaigns', () => ttGet(conn, '/gmv_max/campaign/get/', { advertiser_id: conn.advertiser_id, filtering: { gmv_max_promotion_types: ['PRODUCT_GMV_MAX'] }, page_size: 50 }));
   const list = camps?.list || [];
   out.campaigns = await Promise.all(list.slice(0, 6).map(async (c: any) => {
     const info = await safe('info_' + c.campaign_id, () => ttGet(conn, '/campaign/gmv_max/info/', { advertiser_id: conn.advertiser_id, campaign_id: c.campaign_id }));
