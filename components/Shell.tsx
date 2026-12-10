@@ -77,6 +77,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const agencyNav = isStaff ? [
     { href: '/', label: 'All shops', icon: Building2, exact: true },
+    { href: '/gmax', label: 'GMV Max', icon: Gauge },
     { href: '/tasks', label: 'My tasks', icon: ListTodo },
     { href: '/wins', label: 'Wins wall', icon: Trophy },
     ...(isAdmin ? [{ href: '/admin', label: 'Admin', icon: Crown }] : []),

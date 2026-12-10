@@ -80,6 +80,11 @@ export async function syncVideoFinder(conn: Conn, ws: string, deadline = Date.no
   await pull('GMV', 4, 'gmvRank');
   await pull('POST_TIME', 2, 'newRank');
   await pull('VIDEO_VIEWS', 2, 'viewsRank');
+  // Keep every cover we saw, so the GMV Max video grid can show real thumbnails (covers last about a day).
+  if (videos.size) await sbAnon().rpc('hub_server_covers_put', { p_secret: SERVER_SECRET, ws, p_rows: Array.from(videos.values()).map((v) => ({
+    item_id: v.item_id, cover_url: v.cover, creator: v.creator, creator_avatar: v.avatar, caption: v.caption, posted_at: postedAt(v.item_id)?.toISOString() || null,
+    gmv_rank: v.gmvRank ?? null, views_rank: v.viewsRank ?? null,
+  })) }).then(() => {}, () => {});
 
   // 5. What the campaigns actually do with these videos (saved reports)
   const r7raw = await cached(ws, '7d'), r30raw = await cached(ws, '30d');
