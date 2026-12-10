@@ -30,6 +30,7 @@ export default function CampaignsPage() {
   const { data } = useReports(ids, range);
   const [live, setLive] = useState<Record<string, LiveData>>({});
   const [act, setAct] = useState<{ ws: string; kind: ActionKind; camp: any } | null>(null);
+  const [showOff, setShowOff] = useState<Record<string, boolean>>({});
   const load = (fresh = false) => ids.forEach((id) => fetch(`/api/gmax/campaigns?ws=${id}${fresh ? '&fresh=1' : ''}`).then((r) => r.json()).then((j) => setLive((m) => ({ ...m, [id]: j }))).catch(() => {}));
   useEffect(() => { load(); }, [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -42,6 +43,8 @@ export default function CampaignsPage() {
         const perf = new Map((rep?.campaigns || []).map((c) => [c.id, c]));
         const camps: Live[] = L?.campaigns?.length ? L.campaigns : (rep?.campaigns || []).map((c) => ({ id: c.id, name: c.name, type: c.type, status: 'on', budget: null, roas_bid: c.target_roi || null, bid_type: c.bid_type, auto_videos: null, accel: null }));
         const sorted = [...camps].sort((a, b) => (a.status === b.status ? (perf.get(b.id)?.spend || 0) - (perf.get(a.id)?.spend || 0) : a.status === 'on' ? -1 : 1));
+        const offCount = sorted.filter((c) => c.status === 'off' && !(perf.get(c.id)?.spend)).length;
+        const visible = showOff[w.id] ? sorted : sorted.filter((c) => c.status === 'on' || (perf.get(c.id)?.spend || 0) > 0);
         const todaySpend = Object.values(L?.today || {}).reduce((a, x) => a + x.spend, 0);
         const budgetSum = camps.filter((c) => c.status === 'on').reduce((a, c) => a + (c.budget || 0), 0);
         return (
@@ -54,7 +57,7 @@ export default function CampaignsPage() {
             {L?.error && <div className="alert" style={{ marginBottom: 10 }}>Couldn&apos;t read live budgets: {L.error}</div>}
             {!rep && !L ? <Skeleton h={160} /> : !sorted.length ? <Card><Empty title="No GMV Max campaigns" /></Card> : (
               <div className="gx-camp-grid">
-                {sorted.map((c) => {
+                {visible.map((c) => {
                   const p = perf.get(c.id);
                   const t = L?.today?.[c.id];
                   const spentToday = t?.spend || 0;
@@ -112,6 +115,7 @@ export default function CampaignsPage() {
                 })}
               </div>
             )}
+            {offCount > 0 && <button className="btn btn-sm btn-ghost" style={{ marginTop: 10 }} onClick={() => setShowOff({ ...showOff, [w.id]: !showOff[w.id] })}>{showOff[w.id] ? 'Hide' : 'Show'} {offCount} paused campaign{offCount > 1 ? 's' : ''} with no spend</button>}
             {L?.todayAt && <p className="small dim" style={{ marginTop: 8 }}>Today&apos;s spend updated {ago(L.todayAt)}. Budgets are read live from TikTok.</p>}
           </section>
         );

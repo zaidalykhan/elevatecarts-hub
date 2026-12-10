@@ -93,6 +93,7 @@ function VideosInner() {
       </div>
       {Object.keys(errors).length > 0 && <div className="alert">{Object.entries(errors).map(([id, e]) => `${inView.find((w) => w.id === id)?.name}: ${e}`).join(' · ')}</div>}
 
+      {f !== 'new' && loading && rows.length > 0 && <p className="small dim">Loading {inView.filter((w) => !data[w.id]).map((w) => w.name).join(', ')}…</p>}
       {f === 'new' ? (
         <div className="stack" style={{ gap: 22 }}>
           {inView.map((w) => (

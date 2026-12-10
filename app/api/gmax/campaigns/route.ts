@@ -27,12 +27,9 @@ export async function GET(req: Request) {
       return ((d?.list || []) as any[]).map((c) => ({ ...c, _type: type === 'LIVE_GMV_MAX' ? 'LIVE' : 'PRODUCT' }));
     };
     const all = [...(await pull('PRODUCT_GMV_MAX')), ...(await pull('LIVE_GMV_MAX'))];
-    const deadline = Date.now() + 18000;
-    const rows = [];
-    for (const c of all.slice(0, 25)) {
-      let info: any = null;
-      if (c.operation_status === 'ENABLE' && Date.now() < deadline) info = await ttGet(conn, '/campaign/gmv_max/info/', { advertiser_id: adv, campaign_id: c.campaign_id }).catch(() => null);
-      rows.push({
+    const rows = await Promise.all(all.slice(0, 25).map(async (c) => {
+      const info: any = c.operation_status === 'ENABLE' ? await ttGet(conn, '/campaign/gmv_max/info/', { advertiser_id: adv, campaign_id: c.campaign_id }).catch(() => null) : null;
+      return {
         id: String(c.campaign_id), name: String(c.campaign_name || info?.campaign_name || ''), type: c._type,
         status: c.operation_status === 'ENABLE' ? 'on' : 'off',
         budget: Number(info?.budget ?? c.budget ?? 0) || null,
@@ -40,8 +37,8 @@ export async function GET(req: Request) {
         bid_type: info?.deep_bid_type || info?.bid_type || c.bid_type || null,
         auto_videos: info ? info.product_video_specific_type !== 'CUSTOM_SELECTION' : null,
         accel: info?.accelerate_testing_for_new_videos || null,
-      });
-    }
+      };
+    }));
     const saved = await readCached(s, ws, 'today').catch(() => null);
     const rt = saved ? unpackReport(saved.report) : null;
     const spendToday: Record<string, { spend: number; revenue: number; orders: number }> = {};

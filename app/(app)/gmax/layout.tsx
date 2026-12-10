@@ -36,7 +36,7 @@ function Head() {
           <p className="page-sub">{cur.sub}</p>
         </div>
         <div className="row wrap">
-          <RangePicker value={range} onChange={setRange} />
+          {cur.href !== '/gmax/log' && <RangePicker value={range} onChange={setRange} />}
           {at && <span className="updated">Updated {ago(at)}</span>}
           <button className="btn btn-icon" onClick={reloadOverview} aria-label="Refresh" disabled={overviewLoading}><RefreshCw className={cls('icon', overviewLoading && 'spin')} /></button>
         </div>

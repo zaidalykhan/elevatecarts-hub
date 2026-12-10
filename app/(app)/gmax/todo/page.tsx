@@ -32,7 +32,7 @@ function useHidden() {
 }
 
 export default function TodoPage() {
-  const { shop, reloadOverview } = useGmax();
+  const { shop, setShop, reloadOverview } = useGmax();
   const view = useInView();
   const { canEdit, profile, toast } = useSession();
   const { isHidden, hide } = useHidden();
@@ -66,7 +66,7 @@ export default function TodoPage() {
       if (i.kind === 'scale') btns.push(<button key="b" className="btn btn-sm btn-ok" onClick={() => setAct({ item: i, kind: 'creative_boost', c: i.creative! })}><Rocket className="icon" />Boost</button>);
     }
     const link = i.kind === 'fatigue' ? '/gmax/videos?f=new' : i.kind === 'pause' && !i.creative ? '/gmax/videos?f=pause' : i.kind === 'stock' || i.kind === 'product' ? '/gmax/products' : i.kind === 'account' || i.kind === 'pacing' ? '/gmax/campaigns' : null;
-    if (link) btns.push(<Link key="l" href={link} className="btn btn-sm">{i.kind === 'fatigue' ? 'Find replacement' : 'Open'}<ArrowRight className="icon" /></Link>);
+    if (link) btns.push(<Link key="l" href={link} className="btn btn-sm" onClick={() => setShop(i.shop.id)}>{i.kind === 'fatigue' ? 'Find replacement' : 'Open'}<ArrowRight className="icon" /></Link>);
     btns.push(<button key="d" className="btn btn-sm btn-ghost btn-icon" title="Done, hide for today" aria-label="Done" onClick={() => hide(i.key)}><Check className="icon" /></button>);
     return btns;
   };

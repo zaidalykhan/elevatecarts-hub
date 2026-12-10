@@ -661,7 +661,7 @@ button.stat-click:hover .stat-open, button.stat-click:focus-visible .stat-open {
 .gx-frame .gx-frame-blur { filter: blur(18px) brightness(.7); transform: scale(1.2); }
 .gx-frame .gx-frame-prod { object-fit: contain; padding: 22%; }
 .gx-frame-none { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.4); }
-.gx-frame iframe { position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; transform: translate(-50%, -50%) scale(1.02); border: 0; pointer-events: none; background: #000; animation: gxFade .35s ease; }
+.gx-frame iframe { position: absolute; left: 50%; top: 50%; width: 136%; height: auto; aspect-ratio: 9 / 16; transform: translate(-50%, -50%); border: 0; pointer-events: none; background: #000; animation: gxFade .35s ease; }
 @keyframes gxFade { from { opacity: 0; } to { opacity: 1; } }
 .gx-frame-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; z-index: 2; }
 .gx-frame-bot { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 10px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #fff; font-weight: 700; font-size: 13px; background: linear-gradient(transparent, rgba(0,0,0,.75)); z-index: 2; }
@@ -709,3 +709,5 @@ button.stat-click:hover .stat-open, button.stat-click:focus-visible .stat-open {
 .gx-camp-stats span { font-size: 11.5px; color: var(--text-dim); }
 .gx-camp-stats b { font-size: 15px; font-variant-numeric: tabular-nums; }
 @media (max-width: 1000px) { .gx-hero-grid { grid-template-columns: 1fr; } .gx-hero-v { font-size: 40px; } }
+
+.gx-frame-bot .metric-pill { background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); }

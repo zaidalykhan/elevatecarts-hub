@@ -35,24 +35,26 @@ export default function ProductsPage() {
       const r = d.report, roasT = effectiveRoasTarget(d.targets, r);
       const alerts = new Map(stockAlerts(cat.filter((c) => c.workspace_id === w.id), r).map((a) => [String(a.gid), a]));
       const qty = new Map(cat.filter((c) => c.workspace_id === w.id).map((c) => [String(c.item_group_id), c.quantity]));
+      const title = new Map(cat.filter((c) => c.workspace_id === w.id).map((c) => [String(c.item_group_id), c.title]));
       r.products.forEach((p) => {
         const vids = r.creatives.filter((c) => c.item_group_id === p.item_group_id && c.spend > 0 && !c.is_card).sort((a, b) => b.revenue - a.revenue);
-        out.push({ ...p, ws: w.id, shop: w.name, logo: w.logo_url, roasT, share: r.totals.spend ? p.spend / r.totals.spend : 0, vids, stock: alerts.get(String(p.item_group_id)) || null, qty: qty.get(String(p.item_group_id)) ?? null, any: r.creatives.find((c) => c.item_group_id === p.item_group_id) });
+        out.push({ ...p, name: p.name && p.name !== p.item_group_id ? p.name : title.get(String(p.item_group_id)) || p.name, ws: w.id, shop: w.name, logo: w.logo_url, roasT, share: r.totals.spend ? p.spend / r.totals.spend : 0, vids, stock: alerts.get(String(p.item_group_id)) || null, qty: qty.get(String(p.item_group_id)) ?? null, any: r.creatives.find((c) => c.item_group_id === p.item_group_id) });
       });
     });
     return out.sort((a, b) => b.spend - a.spend);
   }, [data, inView, cat]);
 
-  const list = rows.filter((p) => f === 'all' || (f === 'under' ? p.spend > 0 && p.roas < p.roasT : !!p.stock));
+  const list = rows.filter((p) => f === 'all' || (f === 'under' ? p.spend >= 20 && p.roas < p.roasT : !!p.stock));
   const maxMoney = Math.max(1, ...list.map((p) => Math.max(p.spend, p.revenue)));
 
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="seg" style={{ alignSelf: 'flex-start' }}>
-        {([['all', 'All products', rows.length], ['under', 'Under target', rows.filter((p) => p.spend > 0 && p.roas < p.roasT).length], ['stock', 'Stock issues', rows.filter((p) => p.stock).length]] as [F, string, number][]).map(([k, l, n]) => (
+        {([['all', 'All products', rows.length], ['under', 'Under target', rows.filter((p) => p.spend >= 20 && p.roas < p.roasT).length], ['stock', 'Stock issues', rows.filter((p) => p.stock).length]] as [F, string, number][]).map(([k, l, n]) => (
           <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}<span className="n">{n || ''}</span></button>
         ))}
       </div>
+      {loading && rows.length > 0 && <p className="small dim">Loading {inView.filter((w) => !data[w.id]).map((w) => w.name).join(', ')}…</p>}
       {loading && !rows.length ? <div className="stack">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} h={110} />)}</div>
         : !list.length ? <Card><Empty icon={SearchX} title="Nothing here">No products match this view.</Empty></Card> : (
         <div className="stack" style={{ gap: 10 }}>

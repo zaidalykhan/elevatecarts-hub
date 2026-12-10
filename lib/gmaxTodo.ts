@@ -20,6 +20,14 @@ const TONE: Record<string, TodoItem['tone']> = {
 };
 const FINDER_TITLE: Record<FinderRow['bucket'], string> = { boost: 'Boost', addback: 'Add back', new: 'New & taking off:', replacement: 'Replacement ready:' };
 
+// What to show as "$/day at stake". The brief's impact is partly a sort weight, so only real money figures are shown.
+function shownImpact(b: BriefItem): number | null {
+  if (!b.impact) return null;
+  if (b.kind === 'pause') return b.creative ? b.impact : b.impact / 10; // waste per day (summary is weighted x10)
+  if (b.kind === 'product') return b.impact;
+  return null;
+}
+
 export function todoItems(shops: ShopSummary[]): TodoItem[] {
   const out: TodoItem[] = [];
   for (const s of shops) {
@@ -28,7 +36,7 @@ export function todoItems(shops: ShopSummary[]): TodoItem[] {
       out.push({
         key: `${s.id}:b:${b.kind}:${b.creative?.item_id || b.gid || i}:${b.title}`, shop: s, kind: b.kind,
         group: b.severity === 'high' ? 'now' : b.severity === 'medium' ? 'today' : 'later', tone: TONE[b.kind],
-        title: b.title, detail: b.detail, impact: b.impact && b.impact < 1e4 ? b.impact : null, w: b.impact || 0, creative: b.creative, gid: b.gid,
+        title: b.title, detail: b.detail.replace(' Start with the pause list below.', ''), impact: shownImpact(b), w: b.impact || 0, creative: b.creative, gid: b.gid,
       });
     });
     s.finder.forEach((f) => {
