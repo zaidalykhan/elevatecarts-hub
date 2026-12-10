@@ -144,6 +144,11 @@ export function VideoFinder({ ws }: { ws: string }) {
                         {[['3 days', o3], ['7 days', o7]].filter(([, o]) => o).map(([l, o]: any) => <span key={l}>{l}: <b>{money(o.revenue)}</b> on {money(o.spend)} <span className={o.roas >= 2 ? 'up' : 'dim'}>({o.roas.toFixed(1)}x)</span></span>)}
                       </div> : <div className="dim" style={{ marginTop: 4 }}>Results appear after 3 and 7 days.</div>}
                     </div>
+                  ) : edit && r.delivery_status === 'AUTHORIZATION_NEEDED' ? (
+                    <div className="row" style={{ gap: 8 }}>
+                      <span className="small dim" style={{ flex: 1 }}>Get the creator's Spark code, then add it in TikTok.</span>
+                      <button className="btn btn-sm btn-ghost" title="Not interested" onClick={() => mark(r, { dismissed_at: new Date().toISOString(), dismissed_by_name: profile?.name || null } as any)}><X className="icon" /></button>
+                    </div>
                   ) : edit && (
                     <div className="row" style={{ gap: 8 }}>
                       <button className="btn btn-sm btn-primary" style={{ flex: 1 }} onClick={() => setAct({ row: r, kind: b.act })}><I className="icon" />{b.act === 'add_creative' ? 'Add back' : 'Boost'}</button>

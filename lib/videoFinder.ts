@@ -91,7 +91,11 @@ export async function syncVideoFinder(conn: Conn, ws: string, deadline = Date.no
   (r30?.creatives || []).forEach((c) => { if (c.creator) creatorRev.set(c.creator.toLowerCase(), (creatorRev.get(c.creator.toLowerCase()) || 0) + c.revenue); });
   // Products: names, images, stock, and which ones have a wearing-out top video
   const prodName = new Map<string, { name: string; image: string | null }>();
-  [...(r30?.products || []), ...(r7?.products || [])].forEach((p) => prodName.set(String(p.item_group_id), { name: p.name, image: p.image || null }));
+  ((cat?.products || []) as CatalogRow[]).forEach((p) => { if (p.title) prodName.set(String(p.item_group_id), { name: p.title, image: null }); });
+  [...(r30?.products || []), ...(r7?.products || [])].forEach((p) => { if (p.name && p.name !== p.item_group_id) prodName.set(String(p.item_group_id), { name: p.name, image: p.image || prodName.get(String(p.item_group_id))?.image || null }); });
+  // Typical ad spend per video for each product (7 days), so "barely any spend" is relative to the shop.
+  const topSpend = new Map<string, number>();
+  (r7?.creatives || []).forEach((c) => { if (c.spend > (topSpend.get(c.item_group_id) || 0)) topSpend.set(c.item_group_id, c.spend); });
   const stock = stockAlerts((cat?.products || []) as CatalogRow[], r7);
   const stockOut = new Map(stock.map((s) => [String(s.gid), s.level]));
   const fatigued = new Map<string, Creative>(); // spu -> worst wearing-out video
@@ -125,25 +129,28 @@ export async function syncVideoFinder(conn: Conn, ws: string, deadline = Date.no
     const crev = creatorRev.get(v.creator.toLowerCase()) || 0;
     const reasons: string[] = [];
     let bucket: Bucket | null = null;
+    const status = ad?.status || '';
+    if (status === 'UNAVAILABLE') continue; // TikTok can't use it
+    const lowBar = Math.max(15, 0.1 * (topSpend.get(spu) || 0)); // "barely any ad spend" for this product
+    // TikTok's organic GMV order is all-time, so older videos must be top-tier to count.
+    const rankOk = (limit: number) => !!v.gmvRank && (ageDays <= 60 ? v.gmvRank <= limit : ageDays <= 120 ? v.gmvRank <= Math.min(limit, 20) : v.gmvRank <= Math.min(limit, 8));
 
-    if (isExcluded && v.gmvRank && v.gmvRank <= 100) {
+    if (isExcluded && rankOk(100)) {
       bucket = 'addback';
       reasons.push(`Removed from GMV Max, but it's #${v.gmvRank} for organic sales`);
     } else if (ageDays <= 7 && spend7 < 10 && ((v.gmvRank && v.gmvRank <= 150) || (v.viewsRank && v.viewsRank <= 60))) {
       bucket = 'new';
       reasons.push(`Posted ${posted ? ago(posted) : 'this week'}` + (v.gmvRank ? `, already #${v.gmvRank} for organic sales` : `, #${v.viewsRank} for views`));
       if (camp.accel === 'OFF') reasons.push('"Accelerate testing for new videos" is off in this campaign');
-    } else if (v.gmvRank && v.gmvRank <= 60 && spend7 < 25) {
+    } else if (rankOk(40) && spend7 < lowBar) {
       bucket = 'boost';
       reasons.push(`#${v.gmvRank} of ${videos.size} for organic sales, but only ${money(spend7)} ad spend in 7 days`);
     }
-    // Replacement: a strong candidate for a product whose top video is wearing out
+    // Replacement: a strong, recent candidate for a product whose top video is wearing out (top 3 picked below)
     const worn = fatigued.get(spu);
-    if (worn && worn.item_id !== v.item_id && (v.gmvRank || 999) <= 120 && spend7 < 25 && bucket !== 'addback') {
-      bucket = 'replacement';
-      reasons.unshift(`Replacement for a wearing-out video on this product (ROAS ${worn.prior ? worn.prior.roas.toFixed(1) + 'x → ' : ''}${worn.roas.toFixed(1)}x)`);
-    }
-    if (!bucket) continue;
+    const canReplace = !!worn && worn.item_id !== v.item_id && ageDays <= 60 && (v.gmvRank || 999) <= 120 && spend7 < lowBar && bucket !== 'addback';
+    if (!bucket && !canReplace) continue;
+    if (status === 'AUTHORIZATION_NEEDED') reasons.push('Needs the creator\'s authorization first: ask them for a Spark code');
     if (crev >= 500) reasons.push(`${v.creator} already sells ${money(crev)} in your GMV Max (30 days)`);
     if (level === 'critical' || level === 'low') reasons.push('Heads up: this product is running low on stock');
 
@@ -151,19 +158,31 @@ export async function syncVideoFinder(conn: Conn, ws: string, deadline = Date.no
     const viewPart = v.viewsRank ? Math.max(0, 1 - (v.viewsRank - 1) / 100) : 0;
     const fresh = Math.max(0, 1 - ageDays / 30);
     const creatorPart = Math.min(1, crev / 3000);
-    const score = Math.round(100 * (0.5 * gmvPart + 0.15 * viewPart + 0.15 * fresh + 0.1 * creatorPart + (level ? 0 : 0.1)) + (bucket === 'replacement' ? 8 : bucket === 'addback' ? 5 : 0));
+    const score = Math.round(100 * (0.4 * gmvPart + 0.15 * viewPart + 0.25 * fresh + 0.1 * creatorPart + (level ? 0 : 0.1)) + (bucket === 'addback' ? 5 : 0));
     const pn = prodName.get(spu);
     rows.push({
       item_id: v.item_id, campaign_id: camp.id, campaign: camp.name, spu_id: spu, product: pn ? shortProduct(pn.name) : null, product_image: pn?.image || null,
       creator: v.creator, creator_avatar: v.avatar, identity_type: v.identity_type, caption: v.caption, cover_url: v.cover,
       posted_at: posted?.toISOString() || null, gmv_rank: v.gmvRank ?? null, views_rank: v.viewsRank ?? null, new_rank: v.newRank ?? null,
-      bucket, score: Math.min(100, score), reasons,
+      bucket: bucket || 'replacement', score: Math.min(100, score), reasons, _replace: canReplace ? spu : null, _worn: worn ? { id: worn.item_id, from: worn.prior?.roas || null, to: worn.roas } : null,
       ad_spend_7d: ad ? Math.round(ad.spend * 100) / 100 : 0, ad_revenue_7d: ad ? Math.round(ad.revenue * 100) / 100 : 0, ad_orders_7d: ad?.orders || 0,
-      delivery_status: ad?.status || (isExcluded ? 'EXCLUDED' : null), replaces_item_id: bucket === 'replacement' ? worn?.item_id || null : null,
+      delivery_status: ad?.status || (isExcluded ? 'EXCLUDED' : null), replaces_item_id: null,
     });
   }
   rows.sort((a, b) => b.score - a.score);
-  const keep = rows.slice(0, 60);
+  // Best 3 replacements per wearing-out product; the rest keep their own bucket (or drop out).
+  const picked = new Map<string, number>();
+  for (const r of rows) {
+    if (r._replace && (picked.get(r._replace) || 0) < 3) {
+      picked.set(r._replace, (picked.get(r._replace) || 0) + 1);
+      r.bucket = 'replacement'; r.replaces_item_id = r._worn?.id || null; r.score = Math.min(100, r.score + 8);
+      r.reasons.unshift(`Replacement for a wearing-out video on this product (ROAS ${r._worn?.from ? r._worn.from.toFixed(1) + 'x → ' : ''}${(r._worn?.to || 0).toFixed(1)}x)`);
+    } else if (r.bucket === 'replacement' && !r.replaces_item_id) r.bucket = null;
+  }
+  const cap: Record<string, number> = { boost: 15, replacement: 12, new: 10, addback: 10 }, used: Record<string, number> = {};
+  const keep = rows.filter((r) => r.bucket).sort((a, b) => b.score - a.score)
+    .filter((r) => (used[r.bucket] = (used[r.bucket] || 0) + 1) <= cap[r.bucket]).slice(0, 40)
+    .map(({ _replace, _worn, ...r }) => r); // eslint-disable-line @typescript-eslint/no-unused-vars
   await sbAnon().rpc('hub_server_videos_put', { p_secret: SERVER_SECRET, ws, p_rows: keep });
 
   // 7. Results for videos the team boosted or added (3 and 7 days later)
