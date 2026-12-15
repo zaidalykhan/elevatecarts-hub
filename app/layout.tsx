@@ -9,6 +9,7 @@ import '@fontsource/plus-jakarta-sans/latin-700.css';
 import '@fontsource/plus-jakarta-sans/latin-800.css';
 import './globals.css';
 import { Analytics } from '@vercel/analytics/next';
+import { THEME_SCRIPT } from '@/components/ThemeToggle';
 
 export const metadata: Metadata = {
   title: 'ElevateCarts Hub',
@@ -16,11 +17,12 @@ export const metadata: Metadata = {
   icons: { icon: '/favicon.png' },
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { themeColor: '#0b0b0e' };
+export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#0a0a0d' }] };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body>{children}<Analytics /></body>
     </html>
   );

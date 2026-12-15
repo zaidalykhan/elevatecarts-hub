@@ -87,9 +87,9 @@ function Chart({ spec }: { spec: TrendSpec }) {
           </g>
         )}
         <path d={`${path(pts)} L${x(pts.length - 1)},${y(Math.max(min, 0))} L${x(0)},${y(Math.max(min, 0))} Z`} fill="url(#trend-fill)" />
-        {spec.overlay && ov.length > 1 && <path d={path(ov)} fill="none" stroke="#111114" strokeOpacity="0.55" strokeWidth="1.8" strokeDasharray="5 4" />}
+        {spec.overlay && ov.length > 1 && <path d={path(ov)} fill="none" style={{ stroke: 'var(--text)' }} strokeOpacity="0.55" strokeWidth="1.8" strokeDasharray="5 4" />}
         <path d={path(pts)} fill="none" stroke="#ff0a7f" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
-        {pts.length <= 45 && pts.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.value)} r={hover === i ? 5 : 2.6} fill="#fff" stroke="#ff0a7f" strokeWidth="2" />)}
+        {pts.length <= 45 && pts.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.value)} r={hover === i ? 5 : 2.6} style={{ fill: 'var(--card)' }} stroke="#ff0a7f" strokeWidth="2" />)}
         {h && hover !== null && <line x1={x(hover)} x2={x(hover)} y1={padT} y2={H - padB} stroke="var(--text-dim)" strokeOpacity="0.5" />}
       </svg>
       {h && hover !== null && (

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { ThemeToggle } from './ThemeToggle';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -173,6 +174,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {ws ? <><span className="trunc">{ws.name}</span><span>/</span><b>{shopNav.find((n) => isActive(n.href, n.exact, n.also))?.label || ''}</b></> : <b>{agencyNav.find((n) => isActive(n.href, n.exact))?.label || 'ElevateCarts Hub'}</b>}
           </div>
           <div className="top-actions">
+            <ThemeToggle />
             <span className="live-pill" title="Dates follow US Eastern time">{today.replace(' · US Eastern', '')}<span className="hide-sm"> · US Eastern</span></span>
           </div>
         </header>

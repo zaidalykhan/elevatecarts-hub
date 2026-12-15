@@ -182,7 +182,7 @@ export function DailyChart({ days, height = 230 }: { days: { date: string; spend
       <div className="row between" style={{ marginBottom: 10, minHeight: 34 }}>
         <div className="row small" style={{ gap: 16 }}>
           <span className="row" style={{ gap: 6 }}><i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--grad-cta)' }} />Revenue</span>
-          <span className="row" style={{ gap: 6 }}><i style={{ width: 14, height: 2.5, borderRadius: 2, background: '#111114' }} />Ad spend</span>
+          <span className="row" style={{ gap: 6 }}><i style={{ width: 14, height: 2.5, borderRadius: 2, background: 'var(--text)' }} />Ad spend</span>
         </div>
         {h ? (
           <div className="row small" style={{ gap: 14 }}>
@@ -198,8 +198,8 @@ export function DailyChart({ days, height = 230 }: { days: { date: string; spend
           <linearGradient id={'g' + id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ff0a7f" /><stop offset="1" stopColor="#b43bdd" stopOpacity="0.8" /></linearGradient>
           <linearGradient id={'gs' + id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ff0a7f" stopOpacity="0.28" /><stop offset="1" stopColor="#b43bdd" stopOpacity="0.12" /></linearGradient>
         </defs>
-        {ticks.map((t) => <g key={t}><line x1={PL} x2={W - PR} y1={y(t)} y2={y(t)} stroke="rgba(16,16,24,.07)" strokeDasharray="3 4" /><text x={PL - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#8a8a94">{fmt(t)}</text></g>)}
-        <line x1={PL} x2={W - PR} y1={y(0)} y2={y(0)} stroke="rgba(16,16,24,.12)" />
+        {ticks.map((t) => <g key={t}><line x1={PL} x2={W - PR} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--border)' }} strokeDasharray="3 4" /><text x={PL - 8} y={y(t) + 4} textAnchor="end" fontSize="11" style={{ fill: 'var(--text-dim)' }}>{fmt(t)}</text></g>)}
+        <line x1={PL} x2={W - PR} y1={y(0)} y2={y(0)} style={{ stroke: 'var(--border-strong)' }} />
         {days.map((d, i) => {
           const bwInner = Math.min(38, bw * 0.62);
           const on = hover === null || hover === i;
@@ -210,10 +210,10 @@ export function DailyChart({ days, height = 230 }: { days: { date: string; spend
             </g>
           );
         })}
-        <path d={line} fill="none" stroke="#111114" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
-        {days.map((d, i) => <circle key={d.date} cx={sx(i)} cy={y(d.spend)} r={hover === i ? 5 : 3} fill="#fff" stroke="#111114" strokeWidth="2" />)}
+        <path d={line} fill="none" style={{ stroke: 'var(--text)' }} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+        {days.map((d, i) => <circle key={d.date} cx={sx(i)} cy={y(d.spend)} r={hover === i ? 5 : 3} style={{ fill: 'var(--card)', stroke: 'var(--text)' }} strokeWidth="2" />)}
         {days.map((d, i) => (days.length <= 16 || i % Math.ceil(days.length / 10) === 0 || i === days.length - 1) && (
-          <text key={'t' + d.date} x={sx(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={hover === i ? '#111114' : '#8a8a94'} fontWeight={hover === i ? 700 : 500}>
+          <text key={'t' + d.date} x={sx(i)} y={H - 8} textAnchor="middle" fontSize="11" style={{ fill: hover === i ? 'var(--text)' : 'var(--text-dim)' }} fontWeight={hover === i ? 700 : 500}>
             {new Date(d.date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}
           </text>
         ))}
@@ -223,16 +223,16 @@ export function DailyChart({ days, height = 230 }: { days: { date: string; spend
 }
 
 /** Circular progress ring, used for checklists and goal progress. */
-export function Ring({ value, size = 40, stroke = 4, label, track = 'rgba(16,16,24,.08)' }: { value: number; size?: number; stroke?: number; label?: React.ReactNode; track?: string }) {
+export function Ring({ value, size = 40, stroke = 4, label, track = 'var(--border)' }: { value: number; size?: number; stroke?: number; label?: React.ReactNode; track?: string }) {
   const id = useId().replace(/:/g, '');
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, value));
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
       <defs><linearGradient id={'r' + id} x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#ff0a7f" /><stop offset="1" stopColor="#b43bdd" /></linearGradient></defs>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: track }} strokeWidth={stroke} />
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#r${id})`} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-      {label !== undefined && <text x="50%" y="52%" textAnchor="middle" dominantBaseline="middle" fontSize={size * 0.27} fontWeight="800" fill="#111114" fontFamily="Plus Jakarta Sans, sans-serif">{label}</text>}
+      {label !== undefined && <text x="50%" y="52%" textAnchor="middle" dominantBaseline="middle" fontSize={size * 0.27} fontWeight="800" style={{ fill: 'var(--text)' }} fontFamily="Plus Jakarta Sans, sans-serif">{label}</text>}
     </svg>
   );
 }
