@@ -767,3 +767,5 @@ button.stat-click:hover .stat-open, button.stat-click:focus-visible .stat-open {
 .theme-knob .icon { width: 13px; height: 13px; }
 .theme-toggle[data-on="dark"] .theme-knob { transform: translateX(22px); background: var(--grad-cta); color: #fff; }
 .theme-anim, .theme-anim *, .theme-anim *::before, .theme-anim *::after { transition: background-color .3s, border-color .3s, color .3s, fill .3s, stroke .3s !important; }
+:root[data-theme="dark"] .gx-shops button.on { background: var(--text); color: var(--canvas); border-color: var(--text); }
+:root[data-theme="dark"] .gx-hero.night-card { border-color: rgba(255,255,255,.1); }
